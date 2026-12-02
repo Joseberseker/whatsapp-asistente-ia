@@ -66,3 +66,15 @@ def test_tenant_personality_and_enabled_modules(monkeypatch, tenant):
     assert seen_tools[0] == []
     with store.connect() as c:  # la IA pidió una tool no habilitada: no se ejecutó
         assert c.execute("SELECT COUNT(*) AS n FROM reminders").fetchone()["n"] == 0
+
+
+def test_registered_client_name_goes_to_the_model(monkeypatch, tenant):
+    from src import registro
+    tenant |= {"requiere_registro": True, "nombre": "Demo"}
+    for m in ["hola", "si", "1", "1020304050", "Ana Ruiz", "a@x.co", "si"]:
+        registro.handle(tenant, "569", m)
+    seen = []
+    monkeypatch.setattr(agent, "_generate", lambda contents, system, tools: seen.append(system) or text("¡Hola Ana!"))
+    store.record_inbound(1, "569", "Ana", "hola")
+    agent.reply(tenant, "569")
+    assert "se llama Ana Ruiz" in seen[0]

@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 
-from . import agent, config, dashboard, store, tenants, whatsapp
+from . import agent, config, dashboard, registro, store, tenants, whatsapp
 from .modules import reminders
 
 logging.basicConfig(level=config.LOG_LEVEL, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s", datefmt="%H:%M:%S")
@@ -62,6 +62,11 @@ def handle_message(tenant: dict, msg: dict) -> None:
     if msg["text"] is None:
         reply(tenant, msg["from"], "Por ahora solo entiendo mensajes de texto 🙂")
         return
+    if tenant["requiere_registro"]:
+        paso = registro.handle(tenant, msg["from"], msg["text"])
+        if paso is not None:  # aún registrándose: responde el registro, no la IA
+            reply(tenant, msg["from"], paso)
+            return
     try:
         answer = agent.reply(tenant, msg["from"])
     except Exception:

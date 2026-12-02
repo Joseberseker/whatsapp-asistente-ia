@@ -7,7 +7,7 @@ from datetime import datetime
 from google import genai
 from google.genai import types
 
-from . import config, modules, store
+from . import config, modules, registro, store
 
 log = logging.getLogger("asistente.agent")
 MAX_TOOL_ROUNDS = 4
@@ -71,6 +71,8 @@ def reply(tenant: dict, wa_id: str) -> str:
                 for m in store.history(tenant["id"], wa_id)]
     system = (tenant.get("system_prompt") or SYSTEM) + NOW.format(
         now=datetime.now(config.TZ).strftime("%A %Y-%m-%d %H:%M"), tz=config.TZ.key)
+    if tenant.get("requiere_registro") and (nombre := registro.nombre(tenant["id"], wa_id)):
+        system += f"\nEl cliente ya está registrado y se llama {nombre}; trátalo por su nombre."
     tools, handlers = modules.enabled(tenant)
     for _ in range(MAX_TOOL_ROUNDS):
         t0 = time.monotonic()
