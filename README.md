@@ -69,6 +69,20 @@ Asistente de WhatsApp con IA sobre la **WhatsApp Cloud API oficial de Meta**, **
 
 Tests: `.venv/bin/pytest` con `supabase start` corriendo (crean y usan una base `asistente_test` desechable; Gemini y la Graph API van simulados). En GitHub Actions corren contra un servicio Postgres en cada PR.
 
+## API del dashboard
+JSON bajo `/api`, con login de **Supabase Auth**. El front manda `Authorization: Bearer <access_token>` y el backend valida el JWT: con las llaves públicas del proyecto (JWKS, RS256/ES256) en la nube, o con `SUPABASE_JWT_SECRET` (HS256) en local. Cada usuario solo ve los negocios donde es miembro (`memberships`). Si no lo es, recibe 404, para no revelar qué negocios existen.
+
+| Endpoint | Qué devuelve |
+|---|---|
+| `GET /api/me` | Usuario y sus negocios (sin credenciales de WhatsApp) |
+| `GET /api/negocios/{id}/resumen` | Mensajes, contactos, clientes registrados, recordatorios por estado, mensajes por día |
+| `GET /api/negocios/{id}/conversaciones` | Bandeja: último mensaje, cliente registrado y si la ventana de 24 h está abierta |
+| `GET /api/negocios/{id}/conversaciones/{wa_id}` | Últimos 100 mensajes |
+| `GET /api/negocios/{id}/recordatorios?estado=` · `POST …/{rid}/cancelar` | Recordatorios |
+| `GET /api/negocios/{id}/clientes` | Clientes y su paso en el registro |
+
+Dar acceso a un usuario ya creado en Supabase Auth: `python -m src.cli acceso correo@dominio.com personal [--rol operador]`.
+
 ## Cómo agregar un módulo
 ```python
 # src/modules/mi_modulo.py
