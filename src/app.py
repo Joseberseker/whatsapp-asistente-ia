@@ -4,9 +4,10 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 
-from . import agent, config, dashboard, registro, store, tenants, whatsapp
+from . import agent, api, config, dashboard, registro, store, tenants, whatsapp
 from .modules import reminders
 
 logging.basicConfig(level=config.LOG_LEVEL, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s", datefmt="%H:%M:%S")
@@ -26,6 +27,9 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="WhatsApp Asistente IA", lifespan=lifespan)
 app.include_router(dashboard.router)
+app.include_router(api.router)
+# El dashboard React corre en otro origen (Vite) y manda el token en Authorization, no cookies.
+app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_methods=["*"], allow_headers=["Authorization", "Content-Type"])
 
 
 @app.get("/", include_in_schema=False)
