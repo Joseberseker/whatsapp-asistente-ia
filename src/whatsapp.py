@@ -19,16 +19,28 @@ def valid_signature(app_secret: str, body: bytes, header: str | None) -> bool:
     return hmac.compare_digest(expected, header.removeprefix("sha256="))
 
 
+def _user(obj: dict, bsuid_key: str, phone_key: str) -> str:
+    # Si el usuario tiene nombre de usuario, Meta puede omitir el teléfono; la BSUID (ej. "CO.3130…") viene siempre.
+    # Preferirla mantiene estable la conversación aunque a veces llegue también el teléfono.
+    return obj.get(bsuid_key) or obj[phone_key]
+
+
+def _recipient(to: str) -> dict:
+    """Los teléfonos van en "to"; las BSUID (prefijo de país + punto) en "recipient"."""
+    return {"recipient": to} if "." in to else {"to": to}
+
+
 def parse_messages(payload: dict) -> list[dict]:
     """Extrae los mensajes entrantes con el número que los recibió. Ignora los status (sent/delivered/read)."""
     out = []
     for entry in payload.get("entry", []):
         for change in entry.get("changes", []):
             value = change.get("value", {})
-            names = {c["wa_id"]: c.get("profile", {}).get("name", "") for c in value.get("contacts", [])}
+            names = {_user(c, "user_id", "wa_id"): c.get("profile", {}).get("name", "") for c in value.get("contacts", [])}
             for m in value.get("messages", []):
                 text = m["text"]["body"] if m.get("type") == "text" else None
-                out.append({"id": m["id"], "from": m["from"], "name": names.get(m["from"], ""),
+                sender = _user(m, "from_user_id", "from")
+                out.append({"id": m["id"], "from": sender, "name": names.get(sender, ""),
                             "type": m.get("type"), "text": text,
                             "phone_number_id": value.get("metadata", {}).get("phone_number_id")})
     return out
@@ -51,7 +63,7 @@ def _post(tenant: dict, payload: dict) -> dict:
 
 def send_text(tenant: dict, to: str, body: str) -> dict:
     log.info("→ [%s] %s texto: %s", tenant["slug"], to, body[:120])
-    return _post(tenant, {"to": to, "type": "text", "text": {"body": body}})
+    return _post(tenant, {**_recipient(to), "type": "text", "text": {"body": body}})
 
 
 def mark_read_typing(tenant: dict, message_id: str) -> None:
@@ -64,4 +76,4 @@ def send_template(tenant: dict, to: str, name: str, lang: str, params: list[str]
     template = {"name": name, "language": {"code": lang}}
     if params:
         template["components"] = [{"type": "body", "parameters": [{"type": "text", "text": p} for p in params]}]
-    return _post(tenant, {"to": to, "type": "template", "template": template})
+    return _post(tenant, {**_recipient(to), "type": "template", "template": template})

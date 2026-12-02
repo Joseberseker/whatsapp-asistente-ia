@@ -24,6 +24,23 @@ def test_parse_ignores_statuses():
     assert whatsapp.parse_messages(status) == []
 
 
+def test_username_users_come_with_bsuid_only(monkeypatch, tenant):
+    # Payload real de un usuario con nombre de usuario: sin "from" ni "wa_id", solo la BSUID.
+    payload = {"entry": [{"changes": [{"value": {
+        "metadata": {"phone_number_id": "123"},
+        "contacts": [{"profile": {"name": "Jose luis", "username": "jose"}, "user_id": "CO.3130540417327005"}],
+        "messages": [{"from_user_id": "CO.3130540417327005", "id": "wamid.B", "type": "text", "text": {"body": "Hola"}}],
+    }}]}]}
+    msg = whatsapp.parse_messages(payload)[0]
+    assert (msg["from"], msg["name"], msg["text"]) == ("CO.3130540417327005", "Jose luis", "Hola")
+    calls = []
+    monkeypatch.setattr(whatsapp, "_post", lambda t, payload: calls.append(payload) or {})
+    whatsapp.send_text(tenant, msg["from"], "hola")
+    whatsapp.send_template(tenant, "56911111111", "recordatorio", "es", ["x"])
+    assert calls[0]["recipient"] == "CO.3130540417327005" and "to" not in calls[0]
+    assert calls[1]["to"] == "56911111111" and "recipient" not in calls[1]
+
+
 def test_verify_handshake():
     ok = client.get("/webhook", params={"hub.mode": "subscribe", "hub.verify_token": "verificame", "hub.challenge": "42"})
     assert ok.status_code == 200 and ok.text == "42"
