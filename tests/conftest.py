@@ -33,7 +33,8 @@ def db_url():
 def _env(monkeypatch, db_url):
     monkeypatch.setattr(config, "DATABASE_URL", db_url)
     monkeypatch.setattr(config, "WHATSAPP_VERIFY_TOKEN", "verificame")
-    monkeypatch.setattr(config, "WHATSAPP_PHONE_NUMBER_ID", "")  # que el arranque no cree el negocio del .env real
+    monkeypatch.setattr(config, "WHATSAPP_PHONE_NUMBER_ID", "")  # que el arranque no cree negocios del .env real
+    monkeypatch.setattr(config, "WHATSAPP_DEMO_PHONE_NUMBER_ID", "")
     monkeypatch.setattr(config, "DASHBOARD_PASSWORD", "clave")
     with store.connect() as c:
         c.execute(f"TRUNCATE {TABLES} RESTART IDENTITY CASCADE")

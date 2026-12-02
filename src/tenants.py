@@ -36,3 +36,21 @@ def ensure_personal() -> None:
             (config.WHATSAPP_PHONE_NUMBER_ID, config.WHATSAPP_TOKEN, config.WHATSAPP_APP_SECRET,
              config.WHATSAPP_REMINDER_TEMPLATE, config.WHATSAPP_TEMPLATE_LANG),
         )
+
+
+def ensure_demo() -> None:
+    """El número de prueba de Meta es el de las demos: nace en el negocio "demo" y luego se reasigna en la base
+    (p. ej. a la barbería). Al arrancar solo se refrescan sus credenciales; no se le quita a quien lo tenga."""
+    if not config.WHATSAPP_DEMO_PHONE_NUMBER_ID:
+        return
+    phone, creds = config.WHATSAPP_DEMO_PHONE_NUMBER_ID, (config.WHATSAPP_TOKEN, config.WHATSAPP_APP_SECRET)
+    with store.connect() as c:
+        # misma app de Meta que el número personal → mismo token y App Secret
+        c.execute("UPDATE tenants SET wa_token = %s, app_secret = %s WHERE phone_number_id = %s", (*creds, phone))
+        c.execute(
+            "INSERT INTO tenants (slug, nombre, tipo, phone_number_id, wa_token, app_secret) "
+            "SELECT 'demo', 'Demo', 'demo', %s, %s, %s WHERE NOT EXISTS (SELECT 1 FROM tenants WHERE phone_number_id = %s) "
+            "ON CONFLICT (slug) DO UPDATE SET phone_number_id = excluded.phone_number_id, "
+            "wa_token = excluded.wa_token, app_secret = excluded.app_secret",
+            (phone, *creds, phone),
+        )

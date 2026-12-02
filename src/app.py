@@ -18,6 +18,7 @@ log = logging.getLogger("asistente")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     tenants.ensure_personal()
+    tenants.ensure_demo()
     task = asyncio.create_task(reminders.loop())
     yield
     task.cancel()
