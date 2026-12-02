@@ -14,12 +14,12 @@ def test_requires_auth(monkeypatch):
     assert client.get("/dashboard", auth=("admin", "")).status_code == 401  # sin clave configurada, cerrado
 
 
-def test_renders_data():
-    store.record_inbound("569", "Jose", "hola bot")
-    reminders.create("569", "tomar agua", _future())
+def test_renders_data(tenant):
+    store.record_inbound(1, "569", "Jose", "hola bot")
+    reminders.create(tenant, "569", "tomar agua", _future())
     page = client.get("/dashboard", auth=("admin", "clave"))
     assert page.status_code == 200 and "Jose" in page.text and "tomar agua" in page.text
     assert client.get("/dashboard/parcial", auth=("admin", "clave")).status_code == 200
-    chat = client.get("/dashboard/chat/569", auth=("admin", "clave"))
+    chat = client.get("/dashboard/chat/1/569", auth=("admin", "clave"))
     assert "hola bot" in chat.text and "ventana 24 h abierta" in chat.text
-    assert client.get("/dashboard/chat/000", auth=("admin", "clave")).status_code == 404
+    assert client.get("/dashboard/chat/1/000", auth=("admin", "clave")).status_code == 404

@@ -2,13 +2,16 @@
 
 Cada módulo expone:
 - TOOLS: declaraciones de función (JSON Schema) que el agente le ofrece a la IA.
-- HANDLERS: {nombre: fn(wa_id, **args) -> str} que ejecuta esa tool.
-Agregar un módulo = crear el archivo y sumarlo a MODULES.
+- HANDLERS: {nombre: fn(tenant, wa_id, **args) -> str} que ejecuta esa tool.
+Agregar un módulo = crear el archivo y sumarlo a MODULES. Cada negocio elige cuáles usa (tenants.modulos).
 """
 
 from . import reminders
 
-MODULES = [reminders]
+MODULES = {"reminders": reminders}
 
-TOOLS = [t for m in MODULES for t in m.TOOLS]
-HANDLERS = {name: fn for m in MODULES for name, fn in m.HANDLERS.items()}
+
+def enabled(tenant: dict) -> tuple[list[dict], dict]:
+    """Tools y handlers de los módulos habilitados para este negocio (modulos NULL = todos)."""
+    mods = [m for name, m in MODULES.items() if tenant.get("modulos") is None or name in tenant["modulos"]]
+    return [t for m in mods for t in m.TOOLS], {n: fn for m in mods for n, fn in m.HANDLERS.items()}
