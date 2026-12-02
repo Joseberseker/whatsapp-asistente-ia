@@ -1,6 +1,6 @@
 # WhatsApp Asistente IA
 
-Asistente de WhatsApp con IA sobre la **WhatsApp Cloud API oficial de Meta**: un **núcleo genérico** (webhook seguro, memoria, agente con function calling) al que se le **enchufan módulos de negocio**, más un **dashboard** para operarlo. Corre con costo $0 usando el número de prueba de Meta, la capa gratuita de Gemini y un túnel de ngrok.
+Asistente de WhatsApp con IA sobre la **WhatsApp Cloud API oficial de Meta**, **multinegocio**: cada negocio (tenant) tiene su número, su personalidad y sus módulos. Es un **núcleo genérico** (webhook seguro, memoria, agente con function calling) al que se le **enchufan módulos de negocio**, más un **dashboard** para operarlo. Corre con costo $0 usando el número de prueba de Meta, la capa gratuita de Gemini y un túnel de ngrok.
 
 > Primer módulo: **recordatorios**. Le escribes "recuérdame pagar la luz mañana a las 9" y a esa hora te llega el mensaje.
 
@@ -18,11 +18,12 @@ Asistente de WhatsApp con IA sobre la **WhatsApp Cloud API oficial de Meta**: un
 ## Arquitectura
 
 ```
- WhatsApp ──► Meta Cloud API ──► POST /webhook ─┐  (firma HMAC + dedupe, 200 inmediato)
+ WhatsApp ──► Meta Cloud API ──► POST /webhook ─┐  negocio por phone_number_id → firma HMAC con
+ (1 app de Meta por negocio)                    │  su App Secret + dedupe, 200 inmediato
                                                 ▼
-                                   store (SQLite: contactos, mensajes, ventana 24 h)
+                                   store (Supabase Postgres: tenants, contactos, mensajes, ventana 24 h)
                                                 ▼
-                                   agent (Gemini + historial + function calling)
+                                   agent (Gemini + personalidad y módulos del negocio)
                                                 ▼
                                    modules/ ── reminders ── (citas, FAQ RAG, tienda… →)
                                                 │
@@ -34,7 +35,9 @@ Asistente de WhatsApp con IA sobre la **WhatsApp Cloud API oficial de Meta**: un
 | Archivo | Rol |
 |---|---|
 | `src/whatsapp.py` | Firma del webhook, parseo del payload, envío de texto y plantillas |
-| `src/store.py` | SQLite: contactos, historial, deduplicación y regla de las 24 h |
+| `src/tenants.py` | Negocios: cuál recibe cada número y la sincronización del negocio `personal` desde el `.env` |
+| `src/store.py` | Postgres: contactos, historial, deduplicación y regla de las 24 h, todo por negocio |
+| `supabase/migrations/` | Esquema versionado; el mismo se aplica en local, en CI y en prod |
 | `src/agent.py` | Gemini con historial y bucle de function calling sobre las tools de los módulos |
 | `src/modules/` | Módulos de negocio (`TOOLS` + `HANDLERS`) |
 | `src/dashboard/` | Panel de operación en tiempo real |
@@ -43,39 +46,47 @@ Asistente de WhatsApp con IA sobre la **WhatsApp Cloud API oficial de Meta**: un
 - **Ventana de 24 h de WhatsApp**: el núcleo sabe si puede enviar texto libre o si tiene que usar una plantilla aprobada. Es la regla que más proyectos de WhatsApp pasan por alto.
 - **Webhook robusto**: valida `X-Hub-Signature-256`, responde 200 de inmediato (Meta reintenta si tardas) y deduplica por `message.id`.
 - **Function calling manual**: los errores de una tool vuelven al modelo como texto, así el usuario recibe una explicación y no un silencio. Máximo 4 rondas.
-- **Sin infraestructura extra**: el programador de envíos es un loop asyncio sobre SQLite; no hace falta Celery, Redis ni APScheduler para esta escala.
+- **Multinegocio por datos, no por código**: el negocio se resuelve por el `phone_number_id` que manda Meta, así que reasignar un número de prueba a otro negocio es un `UPDATE`. Los datos llevan `tenant_id` y la IA solo ve las tools habilitadas para ese negocio.
+- **Supabase con RLS cerrado**: las tablas tienen RLS sin políticas; la API pública de Supabase no ve nada, solo el backend por conexión directa.
+- **Sin infraestructura extra**: el programador de envíos es un loop asyncio sobre Postgres; no hace falta Celery, Redis ni APScheduler para esta escala.
 - **Dashboard cerrado por defecto**: queda expuesto por el mismo túnel que el webhook, así que sin `DASHBOARD_PASSWORD` no se abre.
 
 ## Cómo correrlo
 1. Configura Meta, ngrok y Gemini siguiendo [`docs/setup-meta.md`](docs/setup-meta.md) y copia `.env.example` a `.env`.
-2. Levanta la app:
+2. Levanta la base local con la [CLI de Supabase](https://supabase.com/docs/guides/local-development) (requiere Docker):
+   ```bash
+   supabase start      # Postgres en 127.0.0.1:54322 con las migraciones aplicadas
+   ```
+   Al arrancar, la app crea el negocio `personal` con las credenciales del `.env`.
+3. Levanta la app:
    ```bash
    python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
    .venv/bin/uvicorn src.app:app --port 8000
    ```
    o con `docker compose up -d --build`.
-3. Expón el webhook con `ngrok http --url=<tu-dominio> 8000`.
-4. Escríbele al número de prueba y abre `http://localhost:8000/dashboard`.
+4. Expón el webhook con `ngrok http --url=<tu-dominio> 8000`.
+5. Escríbele al número de prueba y abre `http://localhost:8000/dashboard`.
 
-Tests: `.venv/bin/pytest` (Gemini y la Graph API van simulados, no hace falta ninguna credencial).
+Tests: `.venv/bin/pytest` con `supabase start` corriendo (crean y usan una base `asistente_test` desechable; Gemini y la Graph API van simulados). En GitHub Actions corren contra un servicio Postgres en cada PR.
 
 ## Cómo agregar un módulo
 ```python
 # src/modules/mi_modulo.py
-def consultar_stock(wa_id: str, producto: str) -> str:
+def consultar_stock(tenant: dict, wa_id: str, producto: str) -> str:
     return f"Quedan 3 unidades de {producto}."
 
 TOOLS = [{"name": "consultar_stock", "description": "Stock disponible de un producto.",
           "parameters": {"type": "object", "properties": {"producto": {"type": "string"}}, "required": ["producto"]}}]
 HANDLERS = {"consultar_stock": consultar_stock}
 ```
-Después lo sumas en `src/modules/__init__.py` → `MODULES = [reminders, mi_modulo]`. El agente ya lo ofrece a la IA.
+Después lo sumas en `src/modules/__init__.py` → `MODULES = {"reminders": reminders, "mi_modulo": mi_modulo}`. El agente se lo ofrece a la IA en los negocios cuyo `tenants.modulos` lo incluya (o en todos si es `NULL`).
 
 ## Limitaciones conocidas
 - El número de prueba solo envía a **5 números verificados**. Para producción hace falta un número propio y la verificación del negocio en Meta.
 - Fuera de la ventana de 24 h, los recordatorios dependen de que la plantilla `recordatorio` esté aprobada.
 - Solo entiende texto (por ahora no procesa audios, imágenes ni ubicaciones).
-- SQLite y un solo proceso: pensado para demo o pyme, no para alta concurrencia.
+- Un solo proceso y una conexión a la base por operación: pensado para demo o pyme, no para alta concurrencia.
+- Las credenciales de cada negocio se guardan en la tabla `tenants` (protegida por RLS) sin cifrar.
 
 ## Roadmap de módulos
 - [x] Recordatorios
@@ -86,6 +97,6 @@ Después lo sumas en `src/modules/__init__.py` → `MODULES = [reminders, mi_mod
 - [ ] **Campañas y encuestas NPS** con plantillas
 
 ## Stack
-Python 3.12 · FastAPI · WhatsApp Cloud API · Google Gemini (`google-genai`) · SQLite · Jinja2 + HTMX · Docker · pytest
+Python 3.12 · FastAPI · WhatsApp Cloud API · Google Gemini (`google-genai`) · Supabase (Postgres) · Jinja2 + HTMX · Docker · pytest
 
 Licencia MIT.
