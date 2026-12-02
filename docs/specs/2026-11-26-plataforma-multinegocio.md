@@ -82,6 +82,20 @@ Tablas `sedes`, `barberos`, `servicios` y `reservas`, con la semilla de `el-vest
 - `pagar` crea un link de pago de Wompi sandbox.
 - El webhook de eventos de Wompi (con la firma verificada) marca el pedido como pagado, y el bot le avisa al cliente.
 
+### Registro de clientes (antes de hablar con el bot)
+Hoy no se pueden publicar WhatsApp Flows sin verificar el negocio, así que el registro es **conversacional**. Es una máquina de estados en código, no la IA, para que sea determinista. El paso a Flows queda para cuando el negocio esté verificado.
+- Tabla `clientes`: `tenant_id`, `wa_id` (teléfono o BSUID), `tipo_documento` (CC, CE, TI, PA, PPT, NIT), `numero_documento`, `nombre`, `email`, `acepto_datos_at` y `registrado_at`. El documento es único por negocio.
+- Pasos:
+  1. Autorización de tratamiento de datos (Ley 1581 de 2012, habeas data). Sin aceptación no se continúa.
+  2. Tipo de documento, con lista numerada.
+  3. Número de documento.
+  4. Nombre.
+  5. Correo.
+  6. Confirmación.
+- Cada paso valida (formato de documento y correo) y repite la pregunta si el dato no es válido. El estado vive en la base, así que sobrevive a reinicios.
+- Se activa por negocio con `tenants.requiere_registro`. El bot solo responde con IA a contactos registrados, y la IA recibe el nombre del cliente.
+- Más adelante la IA podrá usar esos datos en sus tools, por ejemplo "mis citas" por documento.
+
 ### Oleada 1 (negocio personal)
 `recordatorio_recurrente` (diario, semanal, días específicos) + `notas` y `tareas`.
 
@@ -89,6 +103,7 @@ Tablas `sedes`, `barberos`, `servicios` y `reservas`, con la semilla de `el-vest
 | Fase | Contenido |
 |---|---|
 | A | Supabase local + migraciones · tenants · `tenant_id` · SQLite → Postgres · tenant por `phone_number_id` · CI de tests |
+| A2 | Registro conversacional de clientes (tipo y número de documento, nombre, correo, autorización de datos) |
 | B | API JSON + Supabase Auth + memberships |
 | C | Dashboard React: login, layout, Resumen, Recordatorios, Conversaciones (reemplaza HTMX) |
 | D | Traspaso a humano (backend + chat con Realtime) |
