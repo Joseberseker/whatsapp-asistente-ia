@@ -23,3 +23,16 @@ def test_ensure_personal_syncs_env(monkeypatch):
     tenants.ensure_personal()
     personal = tenants.by_phone("555")
     assert personal["slug"] == "personal" and personal["wa_token"] == "nuevo"
+
+
+def test_ensure_demo_creates_it_but_respects_reassignment(monkeypatch):
+    monkeypatch.setattr(config, "WHATSAPP_DEMO_PHONE_NUMBER_ID", "888")
+    monkeypatch.setattr(config, "WHATSAPP_TOKEN", "tok2")
+    tenants.ensure_demo()
+    assert tenants.by_phone("888")["slug"] == "demo"
+    with store.connect() as c:  # la demo pasa a la barbería
+        c.execute("UPDATE tenants SET phone_number_id = NULL WHERE slug = 'demo'")
+        c.execute("INSERT INTO tenants (slug, nombre, phone_number_id) VALUES ('barberia', 'El Vestidor', '888')")
+    tenants.ensure_demo()  # reiniciar no se la quita, pero le refresca el token
+    barberia = tenants.by_phone("888")
+    assert barberia["slug"] == "barberia" and barberia["wa_token"] == "tok2"
