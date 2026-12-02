@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 
-from . import agent, config, dashboard, store, tenants, whatsapp
+from . import agent, config, dashboard, registro, store, tenants, whatsapp
 from .modules import reminders
 
 logging.basicConfig(level=config.LOG_LEVEL, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s", datefmt="%H:%M:%S")
@@ -44,8 +44,13 @@ def verify(request: Request):
     raise HTTPException(403)
 
 
-def reply(tenant: dict, wa_id: str, text: str) -> None:
-    whatsapp.send_text(tenant, wa_id, text)
+def reply(tenant: dict, wa_id: str, text: str, buttons: list | None = None, lista: list | None = None) -> None:
+    if buttons:
+        whatsapp.send_buttons(tenant, wa_id, text, buttons)
+    elif lista:
+        whatsapp.send_list(tenant, wa_id, text, "Ver opciones", lista)
+    else:
+        whatsapp.send_text(tenant, wa_id, text)
     store.record_outbound(tenant["id"], wa_id, text)
 
 
@@ -62,6 +67,11 @@ def handle_message(tenant: dict, msg: dict) -> None:
     if msg["text"] is None:
         reply(tenant, msg["from"], "Por ahora solo entiendo mensajes de texto 🙂")
         return
+    if tenant["requiere_registro"]:
+        paso = registro.handle(tenant, msg["from"], msg.get("reply_id") or msg["text"])
+        if paso is not None:  # aún registrándose: responde el registro, no la IA
+            reply(tenant, msg["from"], **paso)
+            return
     try:
         answer = agent.reply(tenant, msg["from"])
     except Exception:

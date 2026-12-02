@@ -19,7 +19,7 @@ def test_signature():
 def test_parse_ignores_statuses():
     msgs = whatsapp.parse_messages(json.loads(inbound("hola")))
     assert msgs == [{"id": "wamid.1", "from": "56911111111", "name": "Jose", "type": "text", "text": "hola",
-                     "phone_number_id": "123"}]
+                     "reply_id": None, "phone_number_id": "123"}]
     status = {"entry": [{"changes": [{"value": {"statuses": [{"id": "x", "status": "read"}]}}]}]}
     assert whatsapp.parse_messages(status) == []
 

@@ -38,10 +38,13 @@ def parse_messages(payload: dict) -> list[dict]:
             value = change.get("value", {})
             names = {_user(c, "user_id", "wa_id"): c.get("profile", {}).get("name", "") for c in value.get("contacts", [])}
             for m in value.get("messages", []):
-                text = m["text"]["body"] if m.get("type") == "text" else None
+                text, reply_id = (m["text"]["body"] if m.get("type") == "text" else None), None
+                if m.get("type") == "interactive":  # el usuario tocó un botón o eligió de una lista
+                    choice = m["interactive"].get("button_reply") or m["interactive"].get("list_reply") or {}
+                    text, reply_id = choice.get("title"), choice.get("id")
                 sender = _user(m, "from_user_id", "from")
                 out.append({"id": m["id"], "from": sender, "name": names.get(sender, ""),
-                            "type": m.get("type"), "text": text,
+                            "type": m.get("type"), "text": text, "reply_id": reply_id,
                             "phone_number_id": value.get("metadata", {}).get("phone_number_id")})
     return out
 
@@ -64,6 +67,22 @@ def _post(tenant: dict, payload: dict) -> dict:
 def send_text(tenant: dict, to: str, body: str) -> dict:
     log.info("→ [%s] %s texto: %s", tenant["slug"], to, body[:120])
     return _post(tenant, {**_recipient(to), "type": "text", "text": {"body": body}})
+
+
+def send_buttons(tenant: dict, to: str, body: str, buttons: list[tuple[str, str]]) -> dict:
+    """Hasta 3 botones de respuesta (id, título de máx. 20 caracteres)."""
+    log.info("→ [%s] %s botones %s: %s", tenant["slug"], to, [t for _, t in buttons], body[:80])
+    return _post(tenant, {**_recipient(to), "type": "interactive", "interactive": {
+        "type": "button", "body": {"text": body},
+        "action": {"buttons": [{"type": "reply", "reply": {"id": i, "title": t}} for i, t in buttons]}}})
+
+
+def send_list(tenant: dict, to: str, body: str, button: str, rows: list[tuple[str, str]]) -> dict:
+    """Lista desplegable de hasta 10 opciones (id, título de máx. 24 caracteres)."""
+    log.info("→ [%s] %s lista %s: %s", tenant["slug"], to, [t for _, t in rows], body[:80])
+    return _post(tenant, {**_recipient(to), "type": "interactive", "interactive": {
+        "type": "list", "body": {"text": body},
+        "action": {"button": button, "sections": [{"title": "Opciones", "rows": [{"id": i, "title": t} for i, t in rows]}]}}})
 
 
 def mark_read_typing(tenant: dict, message_id: str) -> None:

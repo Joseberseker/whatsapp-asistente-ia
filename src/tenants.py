@@ -48,8 +48,8 @@ def ensure_demo() -> None:
         # misma app de Meta que el número personal → mismo token y App Secret
         c.execute("UPDATE tenants SET wa_token = %s, app_secret = %s WHERE phone_number_id = %s", (*creds, phone))
         c.execute(
-            "INSERT INTO tenants (slug, nombre, tipo, phone_number_id, wa_token, app_secret) "
-            "SELECT 'demo', 'Demo', 'demo', %s, %s, %s WHERE NOT EXISTS (SELECT 1 FROM tenants WHERE phone_number_id = %s) "
+            "INSERT INTO tenants (slug, nombre, tipo, phone_number_id, wa_token, app_secret, requiere_registro) "
+            "SELECT 'demo', 'Demo', 'demo', %s, %s, %s, true WHERE NOT EXISTS (SELECT 1 FROM tenants WHERE phone_number_id = %s) "
             "ON CONFLICT (slug) DO UPDATE SET phone_number_id = excluded.phone_number_id, "
             "wa_token = excluded.wa_token, app_secret = excluded.app_secret",
             (phone, *creds, phone),
