@@ -87,6 +87,25 @@ Asistente de WhatsApp con IA sobre la **WhatsApp Cloud API oficial de Meta**, **
 
 Tests: `.venv/bin/pytest` con `supabase start` corriendo (crean y usan una base `asistente_test` desechable; Gemini y la Graph API van simulados). En GitHub Actions corren contra un servicio Postgres en cada PR.
 
+## Dashboard (React)
+`web/`: Vite + React + TypeScript + Tailwind + shadcn/ui, diseñado con v0. Login con Supabase Auth, panel lateral con selector de negocio y módulos **Resumen**, **Conversaciones** (bandeja + chat, ventana de 24 h), **Recordatorios** (filtros y cancelar) y **Clientes** (registro). Modo claro/oscuro.
+
+<table>
+  <tr>
+    <td><img src="docs/img/dashboard/01-login.png" alt="Login minimalista"></td>
+    <td><img src="docs/img/dashboard/02-resumen.png" alt="Resumen con KPIs y mensajes por día"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/dashboard/04-chat.png" alt="Bandeja de conversaciones y chat"></td>
+    <td><img src="docs/img/dashboard/05-recordatorios.png" alt="Recordatorios con filtro por estado"></td>
+  </tr>
+</table>
+
+```bash
+cd web && cp .env.example .env.local   # sin VITE_API_URL corre en modo demo con datos ficticios
+npm install && npm run dev             # http://localhost:5173
+```
+
 ## API del dashboard
 JSON bajo `/api`, con login de **Supabase Auth**. El front manda `Authorization: Bearer <access_token>` y el backend valida el JWT: con las llaves públicas del proyecto (JWKS, RS256/ES256) en la nube, o con `SUPABASE_JWT_SECRET` (HS256) en local. Cada usuario solo ve los negocios donde es miembro (`memberships`). Si no lo es, recibe 404, para no revelar qué negocios existen.
 

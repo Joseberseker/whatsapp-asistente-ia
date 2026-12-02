@@ -1,0 +1,21 @@
+import { Toaster as Sonner, type ToasterProps } from 'sonner'
+import { useTheme } from '@/lib/theme'
+
+export function Toaster(props: ToasterProps) {
+  const { theme } = useTheme()
+  return (
+    <Sonner
+      theme={theme}
+      className="toaster group font-sans"
+      style={
+        {
+          fontFamily: 'var(--font-sans)',
+          '--normal-bg': 'var(--popover)',
+          '--normal-text': 'var(--popover-foreground)',
+          '--normal-border': 'var(--border)',
+        } as React.CSSProperties
+      }
+      {...props}
+    />
+  )
+}
