@@ -9,7 +9,7 @@ export default function ConversacionesPage() {
 
   return (
     <div className="h-full p-3 md:p-6">
-      <div className="mx-auto grid h-full max-w-6xl overflow-hidden rounded-xl border bg-card md:grid-cols-[320px_1fr] lg:grid-cols-[360px_1fr]">
+      <div className="mx-auto grid h-full max-w-6xl overflow-hidden rounded-xl border bg-card md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[360px_minmax(0,1fr)]">
         <ConversationList
           negocioId={negocio.id}
           selected={waId}

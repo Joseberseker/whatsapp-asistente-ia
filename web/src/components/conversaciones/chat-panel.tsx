@@ -1,6 +1,7 @@
-import { ArrowLeft, MessageCircle, SendHorizontal } from 'lucide-react'
-import { Fragment, useEffect, useRef } from 'react'
+import { ArrowLeft, Bot, Headset, MessageCircle, SendHorizontal } from 'lucide-react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { toast } from 'sonner'
 import { nombreConversacion } from '@/components/conversaciones/conversation-list'
 import { ErrorState } from '@/components/page'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -9,9 +10,8 @@ import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { dayKey, formatDayLabel, formatPhone, formatTime, getInitials } from '@/lib/format'
-import { useConversacion, useConversaciones } from '@/lib/queries'
+import { useCambiarModo, useConversacion, useConversaciones, useResponder } from '@/lib/queries'
 import { cn } from '@/lib/utils'
 
 export function ChatPlaceholder({ className }: { className?: string }) {
@@ -45,7 +45,35 @@ export function ChatPanel({
   const nombre = resumen ? nombreConversacion(resumen) : formatPhone(waId)
   const enVentana = detalle.data?.en_ventana ?? resumen?.en_ventana
   const mensajes = detalle.data?.mensajes
+  const modo = detalle.data?.modo ?? resumen?.modo
   const scrollRef = useRef<HTMLDivElement>(null)
+  const cambiarModo = useCambiarModo(negocioId, waId)
+  const responder = useResponder(negocioId, waId)
+  const [texto, setTexto] = useState('')
+  const puedeEscribir = modo === 'humano' && enVentana === true
+  const avisoFooter =
+    modo !== 'humano'
+      ? 'La IA está respondiendo. Toma la conversación para escribir tú.'
+      : !enVentana
+        ? 'Ventana de 24 h cerrada: WhatsApp solo permite plantillas hasta que el contacto vuelva a escribir.'
+        : null
+
+  const onError = (err: unknown) => toast.error(err instanceof Error ? err.message : 'Algo salió mal')
+
+  function cambiar() {
+    const nuevo = modo === 'humano' ? 'bot' : 'humano'
+    cambiarModo.mutate(nuevo, {
+      onSuccess: () => toast.success(nuevo === 'humano' ? 'Tomaste la conversación: la IA no responderá' : 'La IA vuelve a responder'),
+      onError,
+    })
+  }
+
+  function enviar(e: React.FormEvent) {
+    e.preventDefault()
+    const limpio = texto.trim()
+    if (!limpio) return
+    responder.mutate(limpio, { onSuccess: () => setTexto(''), onError })
+  }
 
   useEffect(() => {
     const el = scrollRef.current
@@ -79,11 +107,24 @@ export function ChatPanel({
               className={cn('size-1.5 rounded-full', enVentana ? 'bg-primary' : 'bg-muted-foreground/60')}
               aria-hidden="true"
             />
-            <span className="hidden sm:inline">
+            <span className="hidden xl:inline">
               {enVentana ? 'Ventana 24 h abierta' : 'Ventana 24 h cerrada'}
             </span>
-            <span className="sm:hidden">{enVentana ? 'Abierta' : 'Cerrada'}</span>
+            <span className="xl:hidden">{enVentana ? 'Abierta' : 'Cerrada'}</span>
           </Badge>
+        )}
+        {modo && (
+          <Button
+            size="sm"
+            variant={modo === 'humano' ? 'outline' : 'default'}
+            onClick={cambiar}
+            disabled={cambiarModo.isPending}
+            className="shrink-0"
+          >
+            {modo === 'humano' ? <Bot /> : <Headset />}
+            <span className="hidden xl:inline">{modo === 'humano' ? 'Devolver al bot' : 'Tomar conversación'}</span>
+            <span className="xl:hidden">{modo === 'humano' ? 'Devolver' : 'Tomar'}</span>
+          </Button>
         )}
       </header>
 
@@ -115,7 +156,8 @@ export function ChatPanel({
           <ol className="mx-auto flex max-w-3xl flex-col gap-2">
             {mensajes.map((m, i) => {
               const nuevoDia = i === 0 || dayKey(mensajes[i - 1].created_at) !== dayKey(m.created_at)
-              const propio = m.role === 'assistant'
+              const propio = m.role !== 'user'
+              const operador = m.role === 'operador'
               return (
                 <Fragment key={m.id}>
                   {nuevoDia && (
@@ -129,12 +171,20 @@ export function ChatPanel({
                     <div
                       className={cn(
                         'flex max-w-[85%] flex-col gap-1 rounded-2xl px-3.5 py-2 sm:max-w-[75%]',
-                        propio
+                        operador
+                          ? 'rounded-br-sm border border-sky-500/30 bg-sky-500/15'
+                          : propio
                           ? 'rounded-br-sm border border-primary/25 bg-primary/15'
                           : 'rounded-bl-sm bg-card shadow-xs ring-1 ring-border',
                       )}
                     >
-                      <span className="sr-only">{propio ? 'Asistente:' : 'Contacto:'}</span>
+                      {operador ? (
+                        <span className="flex items-center gap-1 text-[11px] font-medium text-sky-700 dark:text-sky-300">
+                          <Headset className="size-3" aria-hidden="true" /> Operador:
+                        </span>
+                      ) : (
+                        <span className="sr-only">{propio ? 'Asistente:' : 'Contacto:'}</span>
+                      )}
                       <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
                         {m.content}
                       </p>
@@ -154,21 +204,30 @@ export function ChatPanel({
       </div>
 
       <footer className="border-t p-3">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <div className="flex items-center gap-2" tabIndex={0}>
-              <Input
-                disabled
-                placeholder="Escribe un mensaje…"
-                aria-label="Escribir mensaje (no disponible)"
-              />
-              <Button disabled size="icon" aria-label="Enviar">
-                <SendHorizontal />
-              </Button>
-            </div>
-          </TooltipTrigger>
-          <TooltipContent>Próximamente: responder como humano</TooltipContent>
-        </Tooltip>
+        <form className="flex items-center gap-2" onSubmit={enviar}>
+          <Input
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            disabled={!puedeEscribir || responder.isPending}
+            maxLength={4096}
+            placeholder={puedeEscribir ? 'Escribe un mensaje…' : 'Solo lectura'}
+            aria-label="Escribir mensaje al contacto"
+            aria-describedby={avisoFooter ? 'aviso-chat' : undefined}
+          />
+          <Button
+            type="submit"
+            size="icon"
+            disabled={!puedeEscribir || !texto.trim() || responder.isPending}
+            aria-label="Enviar"
+          >
+            <SendHorizontal />
+          </Button>
+        </form>
+        {avisoFooter && (
+          <p id="aviso-chat" className="mt-2 text-xs text-muted-foreground">
+            {avisoFooter}
+          </p>
+        )}
       </footer>
     </section>
   )

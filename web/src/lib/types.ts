@@ -34,18 +34,23 @@ export interface Conversacion {
   last_inbound_at: string | null
   ultimo_mensaje: string | null
   en_ventana: boolean
+  modo: Modo
 }
 
 export interface Mensaje {
   id: number
-  role: 'user' | 'assistant'
+  role: 'user' | 'assistant' | 'operador'
   content: string
   created_at: string
 }
 
+/** bot: responde la IA · humano: un operador tomó la conversación y la IA calla */
+export type Modo = 'bot' | 'humano'
+
 export interface ConversacionDetalle {
   wa_id: string
   en_ventana: boolean
+  modo: Modo
   mensajes: Mensaje[]
 }
 
