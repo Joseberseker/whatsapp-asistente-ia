@@ -6,9 +6,9 @@ Cada módulo expone:
 Agregar un módulo = crear el archivo y sumarlo a MODULES. Cada negocio elige cuáles usa (tenants.modulos).
 """
 
-from . import reminders
+from . import handoff, reminders
 
-MODULES = {"reminders": reminders}
+MODULES = {"reminders": reminders, "handoff": handoff}
 
 
 def enabled(tenant: dict) -> tuple[list[dict], dict]:

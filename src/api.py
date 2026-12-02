@@ -5,8 +5,9 @@ from functools import lru_cache
 
 import jwt
 from fastapi import APIRouter, Depends, Header, HTTPException
+from pydantic import BaseModel, Field
 
-from . import config, store
+from . import config, store, tenants, whatsapp
 from .modules import reminders
 
 router = APIRouter(prefix="/api")
@@ -86,7 +87,7 @@ def resumen(tenant: dict = Depends(tenant_access)):
 def conversaciones(tenant: dict = Depends(tenant_access)):
     with store.connect() as c:
         rows = c.execute(
-            "SELECT c.wa_id, c.name, c.last_inbound_at, cl.nombre AS cliente, "
+            "SELECT c.wa_id, c.name, c.last_inbound_at, c.modo, cl.nombre AS cliente, "
             "(SELECT content FROM messages m WHERE m.tenant_id = c.tenant_id AND m.wa_id = c.wa_id "
             " ORDER BY id DESC LIMIT 1) AS ultimo_mensaje "
             "FROM contacts c LEFT JOIN clientes cl ON cl.tenant_id = c.tenant_id AND cl.wa_id = c.wa_id AND cl.paso = 'listo' "
@@ -102,7 +103,40 @@ def mensajes(wa_id: str, tenant: dict = Depends(tenant_access)):
                          "ORDER BY id DESC LIMIT 100", (tenant["id"], wa_id)).fetchall()
     if not rows:
         raise HTTPException(404, "Conversación no encontrada")
-    return {"wa_id": wa_id, "en_ventana": store.in_window(tenant["id"], wa_id), "mensajes": list(reversed(rows))}
+    return {"wa_id": wa_id, "en_ventana": store.in_window(tenant["id"], wa_id), "modo": store.modo(tenant["id"], wa_id),
+            "mensajes": list(reversed(rows))}
+
+
+def _cambiar_modo(tenant: dict, wa_id: str, modo: str) -> dict:
+    if not store.set_modo(tenant["id"], wa_id, modo):
+        raise HTTPException(404, "Conversación no encontrada")
+    return {"wa_id": wa_id, "modo": modo}
+
+
+@router.post("/negocios/{tenant_id}/conversaciones/{wa_id}/tomar")
+def tomar(wa_id: str, tenant: dict = Depends(tenant_access)):
+    """Un operador toma la conversación: la IA deja de responder."""
+    return _cambiar_modo(tenant, wa_id, "humano")
+
+
+@router.post("/negocios/{tenant_id}/conversaciones/{wa_id}/devolver")
+def devolver(wa_id: str, tenant: dict = Depends(tenant_access)):
+    return _cambiar_modo(tenant, wa_id, "bot")
+
+
+class Respuesta(BaseModel):
+    texto: str = Field(min_length=1, max_length=4096)  # 4096 = límite de un mensaje de texto de WhatsApp
+
+
+@router.post("/negocios/{tenant_id}/conversaciones/{wa_id}/mensajes")
+def responder(wa_id: str, body: Respuesta, tenant: dict = Depends(tenant_access)):
+    """El operador escribe al contacto. Solo en modo humano y dentro de la ventana de 24 h (regla de Meta)."""
+    if store.modo(tenant["id"], wa_id) != "humano":
+        raise HTTPException(409, "Toma la conversación antes de responder")
+    if not store.in_window(tenant["id"], wa_id):
+        raise HTTPException(409, "La ventana de 24 h está cerrada: WhatsApp solo permite plantillas")
+    whatsapp.send_text(tenants.get(tenant["id"]), wa_id, body.texto.strip())  # con credenciales, que la API no expone
+    return store.record_outbound(tenant["id"], wa_id, body.texto.strip(), role="operador")
 
 
 @router.get("/negocios/{tenant_id}/recordatorios")
