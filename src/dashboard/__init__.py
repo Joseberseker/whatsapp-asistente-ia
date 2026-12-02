@@ -9,7 +9,6 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.templating import Jinja2Templates
 
 from .. import config, store
-from ..modules import reminders
 
 security = HTTPBasic()
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
@@ -26,31 +25,31 @@ def auth(creds: HTTPBasicCredentials = Depends(security)) -> None:
 router = APIRouter(prefix="/dashboard", dependencies=[Depends(auth)])
 
 
-def _local(iso: str | None) -> str:
-    if not iso:
-        return "—"
-    return datetime.fromisoformat(iso).astimezone(config.TZ).strftime("%d/%m %H:%M")
+def _local(dt: datetime | None) -> str:
+    return dt.astimezone(config.TZ).strftime("%d/%m %H:%M") if dt else "—"
 
 
 templates.env.filters["local"] = _local
 
 
 def _data() -> dict:
-    since_24h = (store.now() - timedelta(hours=24)).isoformat()
+    # shortcut: muestra todos los negocios juntos; el selector de negocio llega con el dashboard React (fase C).
     with store.connect() as c:
-        c.executescript(reminders._SCHEMA)
-        status = dict(c.execute("SELECT status, COUNT(*) FROM reminders GROUP BY status").fetchall())
+        status = {r["status"]: r["n"] for r in c.execute("SELECT status, COUNT(*) AS n FROM reminders GROUP BY status")}
         per_day = c.execute(
-            "SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS n FROM messages GROUP BY day ORDER BY day DESC LIMIT 7"
+            "SELECT to_char(created_at AT TIME ZONE %s, 'YYYY-MM-DD') AS day, COUNT(*) AS n FROM messages "
+            "GROUP BY day ORDER BY day DESC LIMIT 7", (config.TZ.key,)
         ).fetchall()
         contacts = c.execute(
-            "SELECT c.wa_id, c.name, c.last_inbound_at, "
-            "(SELECT content FROM messages m WHERE m.wa_id = c.wa_id ORDER BY id DESC LIMIT 1) AS last "
-            "FROM contacts c ORDER BY c.last_inbound_at DESC"
+            "SELECT c.tenant_id, t.slug, c.wa_id, c.name, c.last_inbound_at, "
+            "(SELECT content FROM messages m WHERE m.tenant_id = c.tenant_id AND m.wa_id = c.wa_id "
+            " ORDER BY id DESC LIMIT 1) AS last "
+            "FROM contacts c JOIN tenants t ON t.id = c.tenant_id ORDER BY c.last_inbound_at DESC NULLS LAST"
         ).fetchall()
         rems = c.execute("SELECT * FROM reminders ORDER BY due_at DESC LIMIT 50").fetchall()
-        active = c.execute("SELECT COUNT(*) FROM contacts WHERE last_inbound_at >= ?", (since_24h,)).fetchone()[0]
-        total_msgs = c.execute("SELECT COUNT(*) FROM messages").fetchone()[0]
+        active = c.execute("SELECT COUNT(*) AS n FROM contacts WHERE last_inbound_at >= %s",
+                           (store.now() - timedelta(hours=24),)).fetchone()["n"]
+        total_msgs = c.execute("SELECT COUNT(*) AS n FROM messages").fetchone()["n"]
     per_day = list(reversed(per_day))
     peak = max((r["n"] for r in per_day), default=1)
     return {
@@ -72,13 +71,13 @@ def partial(request: Request):
     return templates.TemplateResponse(request, "_panel.html", _data())
 
 
-@router.get("/chat/{wa_id}")
-def chat(request: Request, wa_id: str):
+@router.get("/chat/{tenant_id}/{wa_id}")
+def chat(request: Request, tenant_id: int, wa_id: str):
     with store.connect() as c:
-        contact = c.execute("SELECT * FROM contacts WHERE wa_id = ?", (wa_id,)).fetchone()
-        msgs = c.execute("SELECT role, content, created_at FROM messages WHERE wa_id = ? ORDER BY id DESC LIMIT 100",
-                         (wa_id,)).fetchall()
+        contact = c.execute("SELECT * FROM contacts WHERE tenant_id = %s AND wa_id = %s", (tenant_id, wa_id)).fetchone()
+        msgs = c.execute("SELECT role, content, created_at FROM messages WHERE tenant_id = %s AND wa_id = %s "
+                         "ORDER BY id DESC LIMIT 100", (tenant_id, wa_id)).fetchall()
     if contact is None:
         raise HTTPException(404)
     return templates.TemplateResponse(request, "chat.html", {"contact": contact, "messages": list(reversed(msgs)),
-                                                             "in_window": store.in_window(wa_id)})
+                                                             "in_window": store.in_window(tenant_id, wa_id)})

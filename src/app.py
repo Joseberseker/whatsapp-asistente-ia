@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 
-from . import agent, config, dashboard, store, whatsapp
+from . import agent, config, dashboard, store, tenants, whatsapp
 from .modules import reminders
 
 logging.basicConfig(level=config.LOG_LEVEL, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s", datefmt="%H:%M:%S")
@@ -17,6 +17,7 @@ log = logging.getLogger("asistente")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    tenants.ensure_personal()
     task = asyncio.create_task(reminders.loop())
     yield
     task.cancel()
@@ -42,35 +43,35 @@ def verify(request: Request):
     raise HTTPException(403)
 
 
-def reply(wa_id: str, text: str) -> None:
-    whatsapp.send_text(wa_id, text)
-    store.record_outbound(wa_id, text)
+def reply(tenant: dict, wa_id: str, text: str) -> None:
+    whatsapp.send_text(tenant, wa_id, text)
+    store.record_outbound(tenant["id"], wa_id, text)
 
 
-def handle_message(msg: dict) -> None:
+def handle_message(tenant: dict, msg: dict) -> None:
     if not store.first_time(msg["id"]):
         log.info("Mensaje %s duplicado, se ignora", msg["id"])
         return
-    log.info("← %s (%s) %s: %s", msg["from"], msg["name"], msg["type"], msg["text"])
+    log.info("← [%s] %s (%s) %s: %s", tenant["slug"], msg["from"], msg["name"], msg["type"], msg["text"])
     try:
-        whatsapp.mark_read_typing(msg["id"])
+        whatsapp.mark_read_typing(tenant, msg["id"])
     except Exception:
         log.warning("No se pudo mostrar 'escribiendo…'", exc_info=True)  # no debe impedir la respuesta
-    store.record_inbound(msg["from"], msg["name"], msg["text"] or f"[{msg['type']}]")
+    store.record_inbound(tenant["id"], msg["from"], msg["name"], msg["text"] or f"[{msg['type']}]")
     if msg["text"] is None:
-        reply(msg["from"], "Por ahora solo entiendo mensajes de texto 🙂")
+        reply(tenant, msg["from"], "Por ahora solo entiendo mensajes de texto 🙂")
         return
     try:
-        answer = agent.reply(msg["from"])
+        answer = agent.reply(tenant, msg["from"])
     except Exception:
         log.exception("Falló el agente (Gemini)")
         answer = "Uy, tuve un problema técnico procesando tu mensaje 😅 ¿Me lo envías de nuevo en un momento?"
-    reply(msg["from"], answer)
+    reply(tenant, msg["from"], answer)
 
 
-def _safe_handle(msg: dict) -> None:
+def _safe_handle(tenant: dict, msg: dict) -> None:
     try:
-        handle_message(msg)
+        handle_message(tenant, msg)
     except Exception:
         log.exception("Error procesando mensaje %s", msg["id"])
 
@@ -78,15 +79,28 @@ def _safe_handle(msg: dict) -> None:
 @app.post("/webhook")
 async def receive(request: Request, background: BackgroundTasks):
     body = await request.body()
-    if not whatsapp.valid_signature(body, request.headers.get("X-Hub-Signature-256")):
-        log.warning("POST /webhook con firma inválida: revisa WHATSAPP_APP_SECRET")
-        raise HTTPException(401)
-    payload = json.loads(body)
+    try:
+        payload = json.loads(body)
+    except ValueError:
+        raise HTTPException(400)
     log.debug("Webhook payload: %s", payload)
     msgs = whatsapp.parse_messages(payload)
     if not msgs:
         log.debug("Webhook sin mensajes (status de entrega/lectura)")
-    # Responder 200 rápido: Meta reintenta si tardamos, el trabajo va en segundo plano.
+    # Todas las apps de Meta apuntan aquí: el número que recibió el mensaje dice de qué negocio es,
+    # y la firma se valida con el App Secret de ESE negocio antes de hacer nada.
+    jobs = []
     for msg in msgs:
-        background.add_task(_safe_handle, msg)
+        tenant = tenants.by_phone(msg["phone_number_id"])
+        if tenant is None:
+            # 200 igual: si no, Meta reintenta por días. Se ignora sin tocar nada.
+            log.warning("Mensaje para el número %s, que no está asignado a ningún negocio", msg["phone_number_id"])
+            continue
+        if not whatsapp.valid_signature(tenant["app_secret"], body, request.headers.get("X-Hub-Signature-256")):
+            log.warning("POST /webhook con firma inválida para '%s': revisa su app_secret", tenant["slug"])
+            raise HTTPException(401)
+        jobs.append((tenant, msg))
+    # Responder 200 rápido: Meta reintenta si tardamos, el trabajo va en segundo plano.
+    for tenant, msg in jobs:
+        background.add_task(_safe_handle, tenant, msg)
     return {"ok": True}

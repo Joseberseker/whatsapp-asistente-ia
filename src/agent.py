@@ -13,9 +13,10 @@ log = logging.getLogger("asistente.agent")
 MAX_TOOL_ROUNDS = 4
 
 SYSTEM = """Eres un asistente por WhatsApp, cordial y breve (máximo 3-4 líneas, sin markdown pesado).
-Responde en el idioma del usuario. Ahora es {now} (zona horaria {tz}).
+Responde en el idioma del usuario.
 Usa las herramientas disponibles cuando el usuario pida algo que ellas resuelven; no inventes resultados.
 Si algo no lo puedes hacer, dilo claramente."""
+NOW = "\nAhora es {now} (zona horaria {tz})."
 
 _client = None
 
@@ -51,12 +52,12 @@ def _generate(contents, system: str, tools: list[dict]) -> types.GenerateContent
     raise error
 
 
-def _run_tool(wa_id: str, call: types.FunctionCall) -> str:
-    fn = modules.HANDLERS.get(call.name)
+def _run_tool(handlers: dict, tenant: dict, wa_id: str, call: types.FunctionCall) -> str:
+    fn = handlers.get(call.name)  # solo las del negocio: la IA no puede invocar tools de otro módulo
     if fn is None:
         return f"Error: la herramienta {call.name} no existe."
     try:
-        result = fn(wa_id, **(call.args or {}))
+        result = fn(tenant, wa_id, **(call.args or {}))
         log.info("Tool %s(%s) → %s", call.name, call.args, result)
         return result
     except Exception as e:  # el error vuelve a la IA para que se lo explique al usuario
@@ -64,14 +65,16 @@ def _run_tool(wa_id: str, call: types.FunctionCall) -> str:
         return f"Error: {e}"
 
 
-def reply(wa_id: str) -> str:
-    """Genera la respuesta al último mensaje (ya guardado en store) de este contacto."""
+def reply(tenant: dict, wa_id: str) -> str:
+    """Genera la respuesta al último mensaje (ya guardado en store) de este contacto, con la personalidad del negocio."""
     contents = [types.Content(role="model" if m["role"] == "assistant" else "user", parts=[types.Part(text=m["content"])])
-                for m in store.history(wa_id)]
-    system = SYSTEM.format(now=datetime.now(config.TZ).strftime("%A %Y-%m-%d %H:%M"), tz=config.TZ.key)
+                for m in store.history(tenant["id"], wa_id)]
+    system = (tenant.get("system_prompt") or SYSTEM) + NOW.format(
+        now=datetime.now(config.TZ).strftime("%A %Y-%m-%d %H:%M"), tz=config.TZ.key)
+    tools, handlers = modules.enabled(tenant)
     for _ in range(MAX_TOOL_ROUNDS):
         t0 = time.monotonic()
-        resp = _generate(contents, system, modules.TOOLS)
+        resp = _generate(contents, system, tools)
         log.info("%s respondió en %.1fs%s", resp.model_version or "Gemini", time.monotonic() - t0,
                  f" con tools {[c.name for c in resp.function_calls]}" if resp.function_calls else "")
         if not resp.function_calls:
@@ -79,7 +82,7 @@ def reply(wa_id: str) -> str:
         contents.append(resp.candidates[0].content)
         contents.append(types.Content(role="user", parts=[
             # el id enlaza cada resultado con su llamada (los modelos Gemini 3 lo exigen)
-            types.Part(function_response=types.FunctionResponse(id=c.id, name=c.name, response={"result": _run_tool(wa_id, c)}))
+            types.Part(function_response=types.FunctionResponse(id=c.id, name=c.name, response={"result": _run_tool(handlers, tenant, wa_id, c)}))
             for c in resp.function_calls
         ]))
     return "Perdón, me enredé con esa solicitud. ¿Puedes intentarlo de otra forma?"

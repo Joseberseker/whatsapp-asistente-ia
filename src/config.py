@@ -8,10 +8,11 @@ load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Credenciales del negocio "personal": se copian a la tabla tenants al arrancar.
 WHATSAPP_TOKEN = os.environ.get("WHATSAPP_TOKEN", "")
 WHATSAPP_PHONE_NUMBER_ID = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "")
 WHATSAPP_APP_SECRET = os.environ.get("WHATSAPP_APP_SECRET", "")
-WHATSAPP_VERIFY_TOKEN = os.environ.get("WHATSAPP_VERIFY_TOKEN", "")
+WHATSAPP_VERIFY_TOKEN = os.environ.get("WHATSAPP_VERIFY_TOKEN", "")  # uno solo para todas las apps de Meta
 WHATSAPP_REMINDER_TEMPLATE = os.environ.get("WHATSAPP_REMINDER_TEMPLATE", "recordatorio")
 WHATSAPP_TEMPLATE_LANG = os.environ.get("WHATSAPP_TEMPLATE_LANG", "es")
 GRAPH_API_URL = os.environ.get("GRAPH_API_URL", "https://graph.facebook.com/v23.0")
@@ -21,7 +22,8 @@ GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.1-flash-lite")
 GEMINI_FALLBACK_MODELS = os.environ.get("GEMINI_FALLBACK_MODELS", "gemini-3.5-flash-lite,gemma-4-26b-a4b-it")  # en orden; vacío = sin respaldo
 
 TZ = ZoneInfo(os.environ.get("TZ", "America/Santiago"))
-DB_PATH = os.environ.get("DB_PATH", str(BASE_DIR / "asistente.db"))
+# Postgres de Supabase. Por defecto, el local de `supabase start`.
+DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://postgres:postgres@127.0.0.1:54322/postgres")
 
 LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
 

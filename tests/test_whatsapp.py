@@ -2,7 +2,7 @@ import json
 
 from fastapi.testclient import TestClient
 
-from src import app as app_module, whatsapp
+from src import app as app_module, store, whatsapp
 from tests.conftest import inbound, sign
 
 client = TestClient(app_module.app)
@@ -10,14 +10,16 @@ client = TestClient(app_module.app)
 
 def test_signature():
     body = inbound()
-    assert whatsapp.valid_signature(body, sign(body))
-    assert not whatsapp.valid_signature(body, sign(b"otro"))
-    assert not whatsapp.valid_signature(body, None)
+    assert whatsapp.valid_signature("secreto", body, sign(body))
+    assert not whatsapp.valid_signature("secreto", body, sign(b"otro"))
+    assert not whatsapp.valid_signature("secreto", body, None)
+    assert not whatsapp.valid_signature("", body, sign(body, b""))  # negocio sin secreto: nunca válido
 
 
 def test_parse_ignores_statuses():
     msgs = whatsapp.parse_messages(json.loads(inbound("hola")))
-    assert msgs == [{"id": "wamid.1", "from": "56911111111", "name": "Jose", "type": "text", "text": "hola"}]
+    assert msgs == [{"id": "wamid.1", "from": "56911111111", "name": "Jose", "type": "text", "text": "hola",
+                     "phone_number_id": "123"}]
     status = {"entry": [{"changes": [{"value": {"statuses": [{"id": "x", "status": "read"}]}}]}]}
     assert whatsapp.parse_messages(status) == []
 
@@ -32,37 +34,56 @@ def test_post_rejects_bad_signature():
     assert client.post("/webhook", content=inbound(), headers={"X-Hub-Signature-256": "sha256=00"}).status_code == 401
 
 
-def test_post_dispatches_message(monkeypatch):
+def test_post_dispatches_message_to_its_tenant(monkeypatch):
     seen = []
-    monkeypatch.setattr(app_module, "handle_message", seen.append)
+    monkeypatch.setattr(app_module, "handle_message", lambda tenant, msg: seen.append((tenant["slug"], msg["text"])))
     body = inbound("hola")
     assert client.post("/webhook", content=body, headers={"X-Hub-Signature-256": sign(body)}).status_code == 200
-    assert seen[0]["text"] == "hola"
+    assert seen == [("personal", "hola")]
 
 
-def test_message_marks_read_typing_and_replies(monkeypatch):
+def test_post_uses_the_tenants_own_secret(monkeypatch):
+    seen = []
+    monkeypatch.setattr(app_module, "handle_message", lambda tenant, msg: seen.append(tenant["slug"]))
+    with store.connect() as c:
+        c.execute("INSERT INTO tenants (slug, nombre, phone_number_id, app_secret) VALUES ('barberia', 'B', '777', 'otro')")
+    body = inbound(phone_number_id="777")
+    assert client.post("/webhook", content=body, headers={"X-Hub-Signature-256": sign(body)}).status_code == 401
+    assert client.post("/webhook", content=body, headers={"X-Hub-Signature-256": sign(body, b"otro")}).status_code == 200
+    assert seen == ["barberia"]
+
+
+def test_post_ignores_unassigned_number(monkeypatch):
+    seen = []
+    monkeypatch.setattr(app_module, "handle_message", lambda tenant, msg: seen.append(msg))
+    body = inbound(phone_number_id="000")
+    assert client.post("/webhook", content=body, headers={"X-Hub-Signature-256": sign(body)}).status_code == 200
+    assert seen == []
+
+
+def test_message_marks_read_typing_and_replies(monkeypatch, tenant):
     calls = []
-    monkeypatch.setattr(whatsapp, "_post", lambda payload: calls.append(payload) or {})
-    monkeypatch.setattr(app_module.agent, "reply", lambda wa_id: "¡Hola!")
+    monkeypatch.setattr(whatsapp, "_post", lambda t, payload: calls.append(payload) or {})
+    monkeypatch.setattr(app_module.agent, "reply", lambda t, wa_id: "¡Hola!")
     msg = whatsapp.parse_messages(json.loads(inbound("hola", msg_id="wamid.T")))[0]
-    app_module.handle_message(msg)
+    app_module.handle_message(tenant, msg)
     assert calls[0] == {"status": "read", "message_id": "wamid.T", "typing_indicator": {"type": "text"}}
     assert calls[1]["text"] == {"body": "¡Hola!"}
 
 
-def test_typing_failure_does_not_block_reply(monkeypatch):
+def test_typing_failure_does_not_block_reply(monkeypatch, tenant):
     sent = []
-    monkeypatch.setattr(whatsapp, "mark_read_typing", lambda mid: 1 / 0)
-    monkeypatch.setattr(whatsapp, "send_text", lambda to, body: sent.append(body))
-    monkeypatch.setattr(app_module.agent, "reply", lambda wa_id: "ok")
-    app_module.handle_message(whatsapp.parse_messages(json.loads(inbound(msg_id="wamid.U")))[0])
+    monkeypatch.setattr(whatsapp, "mark_read_typing", lambda t, mid: 1 / 0)
+    monkeypatch.setattr(whatsapp, "send_text", lambda t, to, body: sent.append(body))
+    monkeypatch.setattr(app_module.agent, "reply", lambda t, wa_id: "ok")
+    app_module.handle_message(tenant, whatsapp.parse_messages(json.loads(inbound(msg_id="wamid.U")))[0])
     assert sent == ["ok"]
 
 
-def test_agent_failure_still_answers(monkeypatch):
+def test_agent_failure_still_answers(monkeypatch, tenant):
     sent = []
-    monkeypatch.setattr(whatsapp, "mark_read_typing", lambda mid: None)
-    monkeypatch.setattr(whatsapp, "send_text", lambda to, body: sent.append(body))
-    monkeypatch.setattr(app_module.agent, "reply", lambda wa_id: 1 / 0)
-    app_module.handle_message(whatsapp.parse_messages(json.loads(inbound(msg_id="wamid.V")))[0])
+    monkeypatch.setattr(whatsapp, "mark_read_typing", lambda t, mid: None)
+    monkeypatch.setattr(whatsapp, "send_text", lambda t, to, body: sent.append(body))
+    monkeypatch.setattr(app_module.agent, "reply", lambda t, wa_id: 1 / 0)
+    app_module.handle_message(tenant, whatsapp.parse_messages(json.loads(inbound(msg_id="wamid.V")))[0])
     assert "problema técnico" in sent[0]

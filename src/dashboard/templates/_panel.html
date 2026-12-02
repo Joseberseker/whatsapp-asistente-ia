@@ -7,7 +7,7 @@
     <table>
       <tr><th>Contacto</th><th>Último mensaje</th><th>Activo</th></tr>
       {% for c in contacts %}
-      <tr><td><a href="/dashboard/chat/{{ c.wa_id }}">{{ c.name or c.wa_id }}</a><div class="muted">+{{ c.wa_id }}</div></td>
+      <tr><td><a href="/dashboard/chat/{{ c.tenant_id }}/{{ c.wa_id }}">{{ c.name or c.wa_id }}</a><div class="muted">+{{ c.wa_id }} · {{ c.slug }}</div></td>
           <td>{{ (c.last or "")[:60] }}</td><td class="muted">{{ c.last_inbound_at | local }}</td></tr>
       {% else %}<tr><td colspan="3" class="muted">Aún no hay conversaciones. Escríbele al número de prueba.</td></tr>{% endfor %}
     </table>
