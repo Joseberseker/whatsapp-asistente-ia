@@ -44,8 +44,13 @@ def verify(request: Request):
     raise HTTPException(403)
 
 
-def reply(tenant: dict, wa_id: str, text: str) -> None:
-    whatsapp.send_text(tenant, wa_id, text)
+def reply(tenant: dict, wa_id: str, text: str, buttons: list | None = None, lista: list | None = None) -> None:
+    if buttons:
+        whatsapp.send_buttons(tenant, wa_id, text, buttons)
+    elif lista:
+        whatsapp.send_list(tenant, wa_id, text, "Ver opciones", lista)
+    else:
+        whatsapp.send_text(tenant, wa_id, text)
     store.record_outbound(tenant["id"], wa_id, text)
 
 
@@ -63,9 +68,9 @@ def handle_message(tenant: dict, msg: dict) -> None:
         reply(tenant, msg["from"], "Por ahora solo entiendo mensajes de texto 🙂")
         return
     if tenant["requiere_registro"]:
-        paso = registro.handle(tenant, msg["from"], msg["text"])
+        paso = registro.handle(tenant, msg["from"], msg.get("reply_id") or msg["text"])
         if paso is not None:  # aún registrándose: responde el registro, no la IA
-            reply(tenant, msg["from"], paso)
+            reply(tenant, msg["from"], **paso)
             return
     try:
         answer = agent.reply(tenant, msg["from"])
