@@ -2,7 +2,25 @@
 
 Asistente de WhatsApp con IA sobre la **WhatsApp Cloud API oficial de Meta**, **multinegocio**: cada negocio (tenant) tiene su número, su personalidad y sus módulos. Es un **núcleo genérico** (webhook seguro, memoria, agente con function calling) al que se le **enchufan módulos de negocio**, más un **dashboard** para operarlo. Corre con costo $0 usando el número de prueba de Meta, la capa gratuita de Gemini y un túnel de ngrok.
 
-> Primer módulo: **recordatorios**. Le escribes "recuérdame pagar la luz mañana a las 9" y a esa hora te llega el mensaje.
+> Funcionalidades actuales: **registro de clientes** con botones y listas interactivas, y **recordatorios** en lenguaje natural ("recuérdame pagar la luz mañana a las 9") que llegan a la hora exacta.
+
+### Demo: registro + recordatorio (número real, datos ficticios)
+<table>
+  <tr>
+    <td><img src="docs/img/demo-registro-1.webp" alt="Bienvenida y autorización de tratamiento de datos con botones Sí, acepto / No acepto"></td>
+    <td><img src="docs/img/demo-registro-2.webp" alt="Tipo de documento elegido de una lista, número y nombre"></td>
+    <td><img src="docs/img/demo-registro-3.webp" alt="Correo y confirmación de datos con botones"></td>
+    <td><img src="docs/img/demo-registro-4.webp" alt="Registro completo, el usuario pide un recordatorio en 1 minuto y le llega a la hora"></td>
+  </tr>
+  <tr>
+    <td><sub>1. Autorización de datos (Ley 1581) con <b>botones</b></sub></td>
+    <td><sub>2. Tipo de documento en una <b>lista</b>; número y nombre validados</sub></td>
+    <td><sub>3. Correo y <b>confirmación</b> de los datos</sub></td>
+    <td><sub>4. Ya registrado: "recuérdame en 1 minuto…" y llega puntual</sub></td>
+  </tr>
+</table>
+
+### Operación
 
 <table>
   <tr>
