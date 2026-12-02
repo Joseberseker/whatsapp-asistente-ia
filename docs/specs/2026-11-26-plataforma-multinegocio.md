@@ -65,7 +65,7 @@ Tabla `tenants`: `slug`, `nombre`, `tipo`, credenciales de WhatsApp (`phone_numb
 - Pasa a `humano` con la tool `solicitar_humano` o con el botón **Tomar conversación**.
 - En modo `humano` la IA calla y el operador responde desde el dashboard. Solo es posible dentro de la ventana de 24 h.
 - **Devolver al bot** vuelve a `bot`.
-- Tiempo real con **Supabase Realtime** sobre `messages`.
+- Tiempo real: por ahora el dashboard consulta cada 5 s (polling). Supabase Realtime queda para cuando corra Supabase (local o nube): exige políticas RLS de lectura para `authenticated` sobre `messages`.
 
 ### Módulos del dashboard
 Resumen · Conversaciones · Recordatorios · Barbería (Reservas, Servicios, Barberos) · Leads · Tienda (Pedidos) · Configuración. El menú muestra solo lo habilitado para el negocio elegido.
