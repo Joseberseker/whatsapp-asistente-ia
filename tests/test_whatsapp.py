@@ -19,7 +19,7 @@ def test_signature():
 def test_parse_ignores_statuses():
     msgs = whatsapp.parse_messages(json.loads(inbound("hola")))
     assert msgs == [{"id": "wamid.1", "from": "56911111111", "name": "Jose", "type": "text", "text": "hola",
-                     "reply_id": None, "phone_number_id": "123"}]
+                     "reply_id": None, "phone_number_id": "123", "phone": "56911111111"}]
     status = {"entry": [{"changes": [{"value": {"statuses": [{"id": "x", "status": "read"}]}}]}]}
     assert whatsapp.parse_messages(status) == []
 
@@ -40,6 +40,24 @@ def test_username_users_come_with_bsuid_only(monkeypatch, tenant):
     assert calls[0]["recipient"] == "CO.3130540417327005" and "to" not in calls[0]
     assert calls[1]["to"] == "56911111111" and "recipient" not in calls[1]
 
+
+
+def test_bsuid_with_phone_replies_to_the_phone(monkeypatch, tenant):
+    # Payload real del número de prueba: BSUID + teléfono. La conversación sigue siendo la BSUID,
+    # pero se responde al teléfono porque el número de prueba rechaza BSUID (131030).
+    payload = {"entry": [{"changes": [{"value": {
+        "metadata": {"phone_number_id": "123"},
+        "contacts": [{"profile": {"name": "Jose"}, "wa_id": "573001112233", "user_id": "CO.1686"}],
+        "messages": [{"from": "573001112233", "from_user_id": "CO.1686", "id": "wamid.C", "type": "text", "text": {"body": "Hola"}}],
+    }}]}]}
+    msg = whatsapp.parse_messages(payload)[0]
+    assert (msg["from"], msg["phone"]) == ("CO.1686", "573001112233")
+    store.record_inbound(1, msg["from"], msg["name"], "Hola", msg["phone"])
+    store.record_inbound(1, msg["from"], msg["name"], "otra vez")  # sin teléfono: no se borra el guardado
+    calls = []
+    monkeypatch.setattr(whatsapp, "_post", lambda t, payload: calls.append(payload) or {})
+    whatsapp.send_text(tenant, "CO.1686", "hola")
+    assert calls[0]["to"] == "573001112233" and "recipient" not in calls[0]
 
 def test_verify_handshake():
     ok = client.get("/webhook", params={"hub.mode": "subscribe", "hub.verify_token": "verificame", "hub.challenge": "42"})

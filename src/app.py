@@ -67,7 +67,7 @@ def handle_message(tenant: dict, msg: dict) -> None:
         whatsapp.mark_read_typing(tenant, msg["id"])
     except Exception:
         log.warning("No se pudo mostrar 'escribiendo…'", exc_info=True)  # no debe impedir la respuesta
-    store.record_inbound(tenant["id"], msg["from"], msg["name"], msg["text"] or f"[{msg['type']}]")
+    store.record_inbound(tenant["id"], msg["from"], msg["name"], msg["text"] or f"[{msg['type']}]", msg.get("phone"))
     if store.modo(tenant["id"], msg["from"]) == "humano":
         log.info("Conversación en modo humano: la IA no responde")
         return

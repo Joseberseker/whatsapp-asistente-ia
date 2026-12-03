@@ -6,7 +6,7 @@ import logging
 
 import httpx
 
-from . import config
+from . import config, store
 
 log = logging.getLogger("asistente.whatsapp")
 
@@ -25,9 +25,13 @@ def _user(obj: dict, bsuid_key: str, phone_key: str) -> str:
     return obj.get(bsuid_key) or obj[phone_key]
 
 
-def _recipient(to: str) -> dict:
-    """Los teléfonos van en "to"; las BSUID (prefijo de país + punto) en "recipient"."""
-    return {"recipient": to} if "." in to else {"to": to}
+def _recipient(tenant: dict, to: str) -> dict:
+    """Los teléfonos van en "to"; las BSUID (prefijo de país + punto) en "recipient".
+    Si conocemos el teléfono de esa BSUID se usa: los números de prueba de Meta rechazan BSUID (error 131030)."""
+    if "." not in to:
+        return {"to": to}
+    telefono = store.telefono(tenant["id"], to) if tenant.get("id") else None
+    return {"to": telefono} if telefono else {"recipient": to}
 
 
 def parse_messages(payload: dict) -> list[dict]:
@@ -43,7 +47,7 @@ def parse_messages(payload: dict) -> list[dict]:
                     choice = m["interactive"].get("button_reply") or m["interactive"].get("list_reply") or {}
                     text, reply_id = choice.get("title"), choice.get("id")
                 sender = _user(m, "from_user_id", "from")
-                out.append({"id": m["id"], "from": sender, "name": names.get(sender, ""),
+                out.append({"id": m["id"], "from": sender, "name": names.get(sender, ""), "phone": m.get("from"),
                             "type": m.get("type"), "text": text, "reply_id": reply_id,
                             "phone_number_id": value.get("metadata", {}).get("phone_number_id")})
     return out
@@ -66,13 +70,13 @@ def _post(tenant: dict, payload: dict) -> dict:
 
 def send_text(tenant: dict, to: str, body: str) -> dict:
     log.info("→ [%s] %s texto: %s", tenant["slug"], to, body[:120])
-    return _post(tenant, {**_recipient(to), "type": "text", "text": {"body": body}})
+    return _post(tenant, {**_recipient(tenant, to), "type": "text", "text": {"body": body}})
 
 
 def send_buttons(tenant: dict, to: str, body: str, buttons: list[tuple[str, str]]) -> dict:
     """Hasta 3 botones de respuesta (id, título de máx. 20 caracteres)."""
     log.info("→ [%s] %s botones %s: %s", tenant["slug"], to, [t for _, t in buttons], body[:80])
-    return _post(tenant, {**_recipient(to), "type": "interactive", "interactive": {
+    return _post(tenant, {**_recipient(tenant, to), "type": "interactive", "interactive": {
         "type": "button", "body": {"text": body},
         "action": {"buttons": [{"type": "reply", "reply": {"id": i, "title": t}} for i, t in buttons]}}})
 
@@ -80,7 +84,7 @@ def send_buttons(tenant: dict, to: str, body: str, buttons: list[tuple[str, str]
 def send_list(tenant: dict, to: str, body: str, button: str, rows: list[tuple[str, str]]) -> dict:
     """Lista desplegable de hasta 10 opciones (id, título de máx. 24 caracteres)."""
     log.info("→ [%s] %s lista %s: %s", tenant["slug"], to, [t for _, t in rows], body[:80])
-    return _post(tenant, {**_recipient(to), "type": "interactive", "interactive": {
+    return _post(tenant, {**_recipient(tenant, to), "type": "interactive", "interactive": {
         "type": "list", "body": {"text": body},
         "action": {"button": button, "sections": [{"title": "Opciones", "rows": [{"id": i, "title": t} for i, t in rows]}]}}})
 
@@ -95,4 +99,4 @@ def send_template(tenant: dict, to: str, name: str, lang: str, params: list[str]
     template = {"name": name, "language": {"code": lang}}
     if params:
         template["components"] = [{"type": "body", "parameters": [{"type": "text", "text": p} for p in params]}]
-    return _post(tenant, {**_recipient(to), "type": "template", "template": template})
+    return _post(tenant, {**_recipient(tenant, to), "type": "template", "template": template})
