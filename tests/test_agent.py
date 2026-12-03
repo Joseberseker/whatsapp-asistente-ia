@@ -17,6 +17,7 @@ def test_plain_reply_uses_history(monkeypatch, tenant):
 
 def test_tool_call_roundtrip(monkeypatch, tenant):
     monkeypatch.setitem(modules.MODULES, "calc", _module("sumar", lambda tenant, wa_id, a, b: str(a + b)))
+    monkeypatch.setattr(modules, "DEFAULT", [*modules.DEFAULT, "calc"])
     store.record_inbound(1, "569", "Jose", "suma 2 y 3")
     seen = scripted(monkeypatch, call("sumar", a=2, b=3), text("Da 5"))
     assert agent.reply(tenant, "569") == "Da 5"
@@ -27,6 +28,7 @@ def test_unknown_tool_and_errors_go_back_to_model(monkeypatch, tenant):
     def boom(tenant, wa_id):
         raise ValueError("fecha inválida")
     monkeypatch.setitem(modules.MODULES, "boom", _module("boom", boom))
+    monkeypatch.setattr(modules, "DEFAULT", [*modules.DEFAULT, "boom"])
     store.record_inbound(1, "569", "Jose", "x")
     seen = scripted(monkeypatch, call("nope"), call("boom"), text("ok"))
     agent.reply(tenant, "569")
