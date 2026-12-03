@@ -82,11 +82,11 @@ def send_buttons(tenant: dict, to: str, body: str, buttons: list[tuple[str, str]
 
 
 def send_list(tenant: dict, to: str, body: str, button: str, rows: list[tuple[str, str]]) -> dict:
-    """Lista desplegable de hasta 10 opciones (id, título de máx. 24 caracteres)."""
-    log.info("→ [%s] %s lista %s: %s", tenant["slug"], to, [t for _, t in rows], body[:80])
+    """Lista desplegable de hasta 10 opciones: (id, título de máx. 24 caracteres[, descripción de máx. 72])."""
+    log.info("→ [%s] %s lista %s: %s", tenant["slug"], to, [r[1] for r in rows], body[:80])
     return _post(tenant, {**_recipient(tenant, to), "type": "interactive", "interactive": {
         "type": "list", "body": {"text": body},
-        "action": {"button": button, "sections": [{"title": "Opciones", "rows": [{"id": i, "title": t} for i, t in rows]}]}}})
+        "action": {"button": button, "sections": [{"title": "Opciones", "rows": [{"id": r[0], "title": r[1], **({"description": r[2]} if len(r) > 2 and r[2] else {})} for r in rows]}]}}})
 
 
 def mark_read_typing(tenant: dict, message_id: str) -> None:

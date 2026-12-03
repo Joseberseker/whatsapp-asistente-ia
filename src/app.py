@@ -48,14 +48,17 @@ def verify(request: Request):
     raise HTTPException(403)
 
 
-def reply(tenant: dict, wa_id: str, text: str, buttons: list | None = None, lista: list | None = None) -> None:
+def reply(tenant: dict, wa_id: str, text: str, buttons: list | None = None, lista: list | None = None,
+          boton: str = "Ver opciones") -> None:
     if buttons:
         whatsapp.send_buttons(tenant, wa_id, text, buttons)
     elif lista:
-        whatsapp.send_list(tenant, wa_id, text, "Ver opciones", lista)
+        whatsapp.send_list(tenant, wa_id, text, boton, lista)
     else:
         whatsapp.send_text(tenant, wa_id, text)
-    store.record_outbound(tenant["id"], wa_id, text)
+    opciones = [o[1] for o in (buttons or lista or [])]
+    # las opciones quedan en el historial: la IA sabe qué ofreció cuando el usuario toca una
+    store.record_outbound(tenant["id"], wa_id, text + (f"\n[Opciones: {' | '.join(opciones)}]" if opciones else ""))
 
 
 def handle_message(tenant: dict, msg: dict) -> None:
@@ -84,7 +87,7 @@ def handle_message(tenant: dict, msg: dict) -> None:
     except Exception:
         log.exception("Falló el agente (Gemini)")
         answer = "Uy, tuve un problema técnico procesando tu mensaje 😅 ¿Me lo envías de nuevo en un momento?"
-    reply(tenant, msg["from"], answer)
+    reply(tenant, msg["from"], **answer) if isinstance(answer, dict) else reply(tenant, msg["from"], answer)
 
 
 def _safe_handle(tenant: dict, msg: dict) -> None:

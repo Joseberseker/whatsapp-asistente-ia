@@ -65,7 +65,7 @@ def test_tenant_personality_and_enabled_modules(monkeypatch, tenant):
     store.record_inbound(1, "569", "Jose", "recuérdame algo")
     assert agent.reply(tenant, "569") == "listo"
     assert seen_system[0].startswith("Eres el barbero de El Vestidor.") and "Ahora es" in seen_system[0]
-    assert seen_tools[0] == []
+    assert seen_tools[0] == ["mostrar_opciones"]  # solo la tool de interfaz, común a todos
     with store.connect() as c:  # la IA pidió una tool no habilitada: no se ejecutó
         assert c.execute("SELECT COUNT(*) AS n FROM reminders").fetchone()["n"] == 0
 
@@ -80,3 +80,23 @@ def test_registered_client_name_goes_to_the_model(monkeypatch, tenant):
     store.record_inbound(1, "569", "Ana", "hola")
     agent.reply(tenant, "569")
     assert "se llama Ana Ruiz" in seen[0]
+
+
+def test_mostrar_opciones_sale_como_botones_o_lista(monkeypatch, tenant):
+    store.record_inbound(1, "569", "Jose", "quiero una cita")
+    scripted(monkeypatch, call("mostrar_opciones", texto="¿En qué sede? 💈",
+                               opciones=[{"titulo": "Malasaña"}, {"titulo": "Chamberí"}, {"titulo": "Un nombre larguísimo de sede"}]))
+    assert agent.reply(tenant, "569") == {"text": "¿En qué sede? 💈", "buttons": [
+        ("op0", "Malasaña"), ("op1", "Chamberí"), ("op2", "Un nombre larguísimo")]}  # botones: máx. 20 caracteres
+
+    horas = [{"titulo": f"{h}:00", "descripcion": "Kike"} for h in range(10, 22)]  # 12: se recorta a 10
+    scripted(monkeypatch, call("mostrar_opciones", texto="Horas libres ⏰", opciones=horas, boton="Ver horas"))
+    r = agent.reply(tenant, "569")
+    assert r["boton"] == "Ver horas" and len(r["lista"]) == 10 and r["lista"][0] == ("op0", "10:00", "Kike")
+
+
+def test_las_opciones_quedan_en_el_historial(monkeypatch, tenant):
+    from src import app as app_module, whatsapp
+    monkeypatch.setattr(whatsapp, "_post", lambda t, payload: {})
+    app_module.reply(tenant, "569", "¿Confirmo? ✂️", buttons=[("op0", "Sí"), ("op1", "No")])
+    assert store.history(1, "569")[-1]["content"] == "¿Confirmo? ✂️\n[Opciones: Sí | No]"
