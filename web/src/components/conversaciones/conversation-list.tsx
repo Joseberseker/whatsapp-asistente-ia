@@ -116,6 +116,11 @@ export function ConversationList({
                         <span className="truncate text-sm text-muted-foreground">
                           {c.ultimo_mensaje ?? 'Sin mensajes'}
                         </span>
+                        {c.modo === 'humano' && (
+                          <span className="shrink-0 rounded-full bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:text-sky-300">
+                            Humano
+                          </span>
+                        )}
                         {c.en_ventana && (
                           <span
                             className="size-2 shrink-0 rounded-full bg-primary"

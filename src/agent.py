@@ -67,7 +67,7 @@ def _run_tool(handlers: dict, tenant: dict, wa_id: str, call: types.FunctionCall
 
 def reply(tenant: dict, wa_id: str) -> str:
     """Genera la respuesta al último mensaje (ya guardado en store) de este contacto, con la personalidad del negocio."""
-    contents = [types.Content(role="model" if m["role"] == "assistant" else "user", parts=[types.Part(text=m["content"])])
+    contents = [types.Content(role="user" if m["role"] == "user" else "model", parts=[types.Part(text=m["content"])])
                 for m in store.history(tenant["id"], wa_id)]
     system = (tenant.get("system_prompt") or SYSTEM) + NOW.format(
         now=datetime.now(config.TZ).strftime("%A %Y-%m-%d %H:%M"), tz=config.TZ.key)

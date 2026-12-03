@@ -20,6 +20,20 @@ Asistente de WhatsApp con IA sobre la **WhatsApp Cloud API oficial de Meta**, **
   </tr>
 </table>
 
+### Demo: traspaso a un asesor humano
+<table>
+  <tr>
+    <td width="26%"><img src="docs/img/demo-traspaso-1.webp" alt="El cliente pide un asesor, la IA hace el traspaso y responde el operador"></td>
+    <td width="26%"><img src="docs/img/demo-traspaso-2.webp" alt="La conversación sigue con el operador; la IA no interviene"></td>
+    <td><img src="docs/img/dashboard/07-traspaso-humano.png" alt="Chat del dashboard en modo Humano: el operador responde desde la caja de texto"></td>
+  </tr>
+  <tr>
+    <td><sub>1. "Quiero hablar con un asesor": la IA usa la tool <code>solicitar_humano</code> y avisa</sub></td>
+    <td><sub>2. Responde una persona; la IA calla mientras tanto</sub></td>
+    <td><sub>3. El operador escribe desde el dashboard y puede <b>devolver al bot</b></sub></td>
+  </tr>
+</table>
+
 ### Operación
 
 <table>
@@ -114,7 +128,9 @@ JSON bajo `/api`, con login de **Supabase Auth**. El front manda `Authorization:
 | `GET /api/me` | Usuario y sus negocios (sin credenciales de WhatsApp) |
 | `GET /api/negocios/{id}/resumen` | Mensajes, contactos, clientes registrados, recordatorios por estado, mensajes por día |
 | `GET /api/negocios/{id}/conversaciones` | Bandeja: último mensaje, cliente registrado y si la ventana de 24 h está abierta |
-| `GET /api/negocios/{id}/conversaciones/{wa_id}` | Últimos 100 mensajes |
+| `GET /api/negocios/{id}/conversaciones/{wa_id}` | Últimos 100 mensajes y el modo (`bot` o `humano`) |
+| `POST …/conversaciones/{wa_id}/tomar` · `POST …/devolver` | Traspaso a humano: el operador toma la conversación (la IA calla) o se la devuelve al bot |
+| `POST …/conversaciones/{wa_id}/mensajes` `{texto}` | El operador responde por WhatsApp. Solo en modo humano y con la ventana de 24 h abierta (409 si no) |
 | `GET /api/negocios/{id}/recordatorios?estado=` · `POST …/{rid}/cancelar` | Recordatorios |
 | `GET /api/negocios/{id}/clientes` | Clientes y su paso en el registro |
 
@@ -143,7 +159,7 @@ Después lo sumas en `src/modules/__init__.py` → `MODULES = {"reminders": remi
 - [x] Recordatorios
 - [ ] **Citas**: agendar, consultar y cancelar contra Supabase, con recordatorio automático para reducir inasistencias
 - [ ] **FAQ con RAG**: reutilizar el núcleo de [rag-faq-telegram](https://github.com/Joseberseker/rag-faq-telegram)
-- [ ] **Traspaso a humano**: el operador toma la conversación desde el dashboard
+- [x] **Traspaso a humano**: la IA lo pide con la tool `solicitar_humano` o el operador toma la conversación desde el dashboard; mientras tanto la IA calla
 - [ ] **Tienda/pedidos**: catálogo, pedido, estado y dashboard de ventas
 - [ ] **Campañas y encuestas NPS** con plantillas
 

@@ -1,5 +1,6 @@
 import { dayKey } from './format'
 import type {
+  Modo,
   CancelarRespuesta,
   Cliente,
   Conversacion,
@@ -328,6 +329,7 @@ interface ConvStore {
   wa_id: string
   name: string | null
   cliente: string | null
+  modo: Modo
   mensajes: Mensaje[]
 }
 
@@ -346,7 +348,7 @@ function buildConversaciones(): Record<number, ConvStore[]> {
           content,
           created_at: ago(minutos),
         }))
-      return { wa_id: seed.wa_id, name, cliente, mensajes }
+      return { wa_id: seed.wa_id, name, cliente, modo: 'bot' as Modo, mensajes }
     })
   }
   return store
@@ -380,6 +382,7 @@ function listarConversaciones(negocioId: number): Conversacion[] {
       last_inbound_at: lastInbound(conv),
       ultimo_mensaje: conv.mensajes.at(-1)?.content ?? null,
       en_ventana: enVentana(conv),
+      modo: conv.modo,
       _ultimo: conv.mensajes.at(-1)?.created_at ?? '',
     }))
     .sort((a, b) => b._ultimo.localeCompare(a._ultimo))
@@ -389,7 +392,7 @@ function listarConversaciones(negocioId: number): Conversacion[] {
 function detalleConversacion(negocioId: number, waId: string): ConversacionDetalle {
   const conv = (conversaciones[negocioId] ?? []).find((c) => c.wa_id === waId)
   if (!conv) throw new Error('Conversación no encontrada')
-  return { wa_id: conv.wa_id, en_ventana: enVentana(conv), mensajes: conv.mensajes }
+  return { wa_id: conv.wa_id, en_ventana: enVentana(conv), modo: conv.modo, mensajes: conv.mensajes }
 }
 
 function resumen(negocioId: number): Resumen {
@@ -464,6 +467,22 @@ export async function demoFetch<T>(path: string, init?: RequestInit): Promise<T>
       .sort((a, b) => b.due_at.localeCompare(a.due_at))
       .map((r) => ({ ...r }))
     return lista as T
+  }
+
+  const accion = rest.match(/^conversaciones\/([^/]+)\/(tomar|devolver|mensajes)$/)
+  if (method === 'POST' && accion) {
+    const c = (conversaciones[negocioId] ?? []).find((x) => x.wa_id === decodeURIComponent(accion[1]))
+    if (!c) throw new Error('Conversación no encontrada')
+    if (accion[2] !== 'mensajes') {
+      c.modo = accion[2] === 'tomar' ? 'humano' : 'bot'
+      return { wa_id: c.wa_id, modo: c.modo } as T
+    }
+    if (c.modo !== 'humano') throw new Error('Toma la conversación antes de responder')
+    if (!enVentana(c)) throw new Error('La ventana de 24 h está cerrada: WhatsApp solo permite plantillas')
+    const texto = String(JSON.parse(String(init?.body ?? '{}')).texto ?? '')
+    const mensaje: Mensaje = { id: Date.now(), role: 'operador', content: texto, created_at: new Date().toISOString() }
+    c.mensajes.push(mensaje)
+    return mensaje as T
   }
 
   const cancelar = rest.match(/^recordatorios\/(\d+)\/cancelar$/)

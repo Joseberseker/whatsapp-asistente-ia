@@ -7,6 +7,8 @@ import type {
   ConversacionDetalle,
   EstadoRecordatorio,
   Me,
+  Mensaje,
+  Modo,
   Recordatorio,
   Resumen,
 } from './types'
@@ -76,5 +78,35 @@ export function useClientes(negocioId: number) {
   return useQuery({
     queryKey: ['negocios', negocioId, 'clientes'],
     queryFn: () => apiFetch<Cliente[]>(`/negocios/${negocioId}/clientes`),
+  })
+}
+
+function useInvalidarConversacion(negocioId: number) {
+  const queryClient = useQueryClient()
+  return () => queryClient.invalidateQueries({ queryKey: ['negocios', negocioId, 'conversaciones'] })
+}
+
+/** Tomar (modo humano) o devolver al bot una conversación. */
+export function useCambiarModo(negocioId: number, waId: string) {
+  const invalidar = useInvalidarConversacion(negocioId)
+  return useMutation({
+    mutationFn: (modo: Modo) =>
+      apiFetch<{ wa_id: string; modo: Modo }>(
+        `/negocios/${negocioId}/conversaciones/${encodeURIComponent(waId)}/${modo === 'humano' ? 'tomar' : 'devolver'}`,
+        { method: 'POST' },
+      ),
+    onSuccess: invalidar,
+  })
+}
+
+export function useResponder(negocioId: number, waId: string) {
+  const invalidar = useInvalidarConversacion(negocioId)
+  return useMutation({
+    mutationFn: (texto: string) =>
+      apiFetch<Mensaje>(`/negocios/${negocioId}/conversaciones/${encodeURIComponent(waId)}/mensajes`, {
+        method: 'POST',
+        body: JSON.stringify({ texto }),
+      }),
+    onSuccess: invalidar,
   })
 }

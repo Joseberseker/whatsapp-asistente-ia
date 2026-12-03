@@ -41,10 +41,23 @@ def record_inbound(tenant_id: int, wa_id: str, name: str, text: str) -> None:
                   (tenant_id, wa_id, text, ts))
 
 
-def record_outbound(tenant_id: int, wa_id: str, text: str) -> None:
+def record_outbound(tenant_id: int, wa_id: str, text: str, role: str = "assistant") -> dict:
     with connect() as c:
-        c.execute("INSERT INTO messages (tenant_id, wa_id, role, content) VALUES (%s, %s, 'assistant', %s)",
-                  (tenant_id, wa_id, text))
+        return c.execute("INSERT INTO messages (tenant_id, wa_id, role, content) VALUES (%s, %s, %s, %s) "
+                         "RETURNING id, role, content, created_at", (tenant_id, wa_id, role, text)).fetchone()
+
+
+def modo(tenant_id: int, wa_id: str) -> str:
+    """'bot' (responde la IA) o 'humano' (responde un operador desde el dashboard)."""
+    with connect() as c:
+        row = c.execute("SELECT modo FROM contacts WHERE tenant_id = %s AND wa_id = %s", (tenant_id, wa_id)).fetchone()
+    return row["modo"] if row else "bot"
+
+
+def set_modo(tenant_id: int, wa_id: str, modo: str) -> bool:
+    with connect() as c:
+        return c.execute("UPDATE contacts SET modo = %s WHERE tenant_id = %s AND wa_id = %s",
+                         (modo, tenant_id, wa_id)).rowcount == 1
 
 
 def history(tenant_id: int, wa_id: str, limit: int = MAX_HISTORY) -> list[dict]:
