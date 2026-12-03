@@ -20,6 +20,20 @@ Asistente de WhatsApp con IA sobre la **WhatsApp Cloud API oficial de Meta**, **
   </tr>
 </table>
 
+### Demo: traspaso a un asesor humano
+<table>
+  <tr>
+    <td width="26%"><img src="docs/img/demo-traspaso-1.webp" alt="El cliente pide un asesor, la IA hace el traspaso y responde el operador"></td>
+    <td width="26%"><img src="docs/img/demo-traspaso-2.webp" alt="La conversación sigue con el operador; la IA no interviene"></td>
+    <td><img src="docs/img/dashboard/07-traspaso-humano.png" alt="Chat del dashboard en modo Humano: el operador responde desde la caja de texto"></td>
+  </tr>
+  <tr>
+    <td><sub>1. "Quiero hablar con un asesor": la IA usa la tool <code>solicitar_humano</code> y avisa</sub></td>
+    <td><sub>2. Responde una persona; la IA calla mientras tanto</sub></td>
+    <td><sub>3. El operador escribe desde el dashboard y puede <b>devolver al bot</b></sub></td>
+  </tr>
+</table>
+
 ### Operación
 
 <table>
