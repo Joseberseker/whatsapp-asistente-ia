@@ -13,7 +13,7 @@ from src import config, store, tenants
 # Postgres de pruebas: el de `supabase start` en local, un servicio Postgres en CI.
 ADMIN_URL = os.environ.get("TEST_DATABASE_URL", "postgresql://postgres:postgres@127.0.0.1:54322/postgres")
 MIGRATIONS = Path(__file__).resolve().parent.parent / "supabase" / "migrations"
-TABLES = "tenants, contacts, messages, processed, reminders, clientes, memberships"
+TABLES = "tenants, contacts, messages, processed, reminders, clientes, memberships, sedes, barberos, servicios, reservas"
 
 
 @pytest.fixture(scope="session")
