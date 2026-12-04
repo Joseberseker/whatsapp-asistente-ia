@@ -5,6 +5,8 @@ Asistente de WhatsApp con IA sobre la **WhatsApp Cloud API oficial de Meta**, **
 > Funcionalidades actuales: **registro de clientes** con botones y listas interactivas, y **recordatorios** en lenguaje natural ("recuérdame pagar la luz mañana a las 9") que llegan a la hora exacta.
 
 ### Demo: registro + recordatorio (número real, datos ficticios)
+🎥 [Ver el video de la demo](https://youtube.com/shorts/MnlCXd3MUSQ)
+
 <table>
   <tr>
     <td><img src="docs/img/demo-registro-1.webp" alt="Bienvenida y autorización de tratamiento de datos con botones Sí, acepto / No acepto"></td>
