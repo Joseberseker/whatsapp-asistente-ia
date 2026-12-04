@@ -5,6 +5,8 @@ Asistente de WhatsApp con IA sobre la **WhatsApp Cloud API oficial de Meta**, **
 > Funcionalidades actuales: **registro de clientes** con botones y listas interactivas, y **recordatorios** en lenguaje natural ("recuérdame pagar la luz mañana a las 9") que llegan a la hora exacta.
 
 ### Demo: registro + recordatorio (número real, datos ficticios)
+🎥 [Ver el video de la demo](https://youtube.com/shorts/MnlCXd3MUSQ)
+
 <table>
   <tr>
     <td><img src="docs/img/demo-registro-1.webp" alt="Bienvenida y autorización de tratamiento de datos con botones Sí, acepto / No acepto"></td>
@@ -20,7 +22,28 @@ Asistente de WhatsApp con IA sobre la **WhatsApp Cloud API oficial de Meta**, **
   </tr>
 </table>
 
+### Demo: agenda de citas para una barbería (número de prueba)
+🎥 [Ver el video de la demo](https://youtube.com/shorts/dWz-LcqPYKk)
+
+Cada negocio es un tenant: el número de prueba de Meta atiende a la barbería *El Vestidor* y el número real al asistente personal, con el mismo backend.
+<table>
+  <tr>
+    <td><img src="docs/img/demo-barberia-1.jpg" alt="La IA pregunta la sede con botones"></td>
+    <td><img src="docs/img/demo-barberia-2.png" alt="Lista de horas libres con el barbero"></td>
+    <td><img src="docs/img/demo-barberia-3.webp" alt="Cita confirmada con resumen"></td>
+    <td><img src="docs/img/demo-barberia-4.webp" alt="El cliente consulta sus citas"></td>
+  </tr>
+  <tr>
+    <td><sub>1. Sede con <b>botones</b></sub></td>
+    <td><sub>2. Horas <b>libres de verdad</b> por barbero en una <b>lista</b> (calculadas en código, no por la IA)</sub></td>
+    <td><sub>3. Cita confirmada con resumen; recordatorios 24 h y 1 h antes</sub></td>
+    <td><sub>4. "¿Qué citas tengo?" con botones para gestionarlas</sub></td>
+  </tr>
+</table>
+
 ### Demo: traspaso a un asesor humano
+🎥 Videos de la demo: [en WhatsApp](https://youtube.com/shorts/hGasUR9B_LQ) · [en el panel del asesor](https://youtu.be/3B5ESAFRhuQ)
+
 <table>
   <tr>
     <td width="26%"><img src="docs/img/demo-traspaso-1.webp" alt="El cliente pide un asesor, la IA hace el traspaso y responde el operador"></td>
@@ -157,7 +180,7 @@ Después lo sumas en `src/modules/__init__.py` → `MODULES = {"reminders": remi
 
 ## Roadmap de módulos
 - [x] Recordatorios
-- [ ] **Citas**: agendar, consultar y cancelar contra Supabase, con recordatorio automático para reducir inasistencias
+- [x] **Citas**: agendar, consultar y cancelar contra Supabase, con recordatorio automático para reducir inasistencias
 - [ ] **FAQ con RAG**: reutilizar el núcleo de [rag-faq-telegram](https://github.com/Joseberseker/rag-faq-telegram)
 - [x] **Traspaso a humano**: la IA lo pide con la tool `solicitar_humano` o el operador toma la conversación desde el dashboard; mientras tanto la IA calla
 - [ ] **Tienda/pedidos**: catálogo, pedido, estado y dashboard de ventas

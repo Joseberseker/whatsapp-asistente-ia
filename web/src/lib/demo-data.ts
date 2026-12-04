@@ -52,10 +52,23 @@ interface ConvSeed {
   name: string | null
   /** Se completa con el nombre del cliente registrado cuando existe. */
   turnos: Turno[]
+  /** Conversaciones que la IA ya pasó a una persona. */
+  modo?: Modo
 }
 
 const conversacionesSeed: Record<number, ConvSeed[]> = {
   1: [
+    {
+      wa_id: '573001112233',
+      name: 'Jhon Ador',
+      modo: 'humano',
+      turnos: [
+        ['user', 'Hola', 2],
+        ['assistant', '¡Hola, Jhon Ador! ¿En qué puedo ayudarte el día de hoy? 😊', 2],
+        ['user', 'Quiero hablar con un asesor', 1],
+        ['assistant', 'Entendido, Jhon. He solicitado la asistencia de una persona del equipo para que te atienda. En breve un asesor se pondrá en contacto contigo. 😊', 0],
+      ],
+    },
     {
       wa_id: '573152345678',
       name: 'Laura Gómez',
@@ -165,6 +178,15 @@ const conversacionesSeed: Record<number, ConvSeed[]> = {
         ['assistant', 'Con gusto. ¿Cuál es tu nombre completo?', 2899],
         ['user', 'Esteban Vargas Duarte', 2898],
         ['assistant', 'Gracias, Esteban. Por último, ¿cuál es tu correo electrónico?', 2897],
+      ],
+    },
+    {
+      wa_id: '573157778899',
+      name: 'Laura',
+      modo: 'humano',
+      turnos: [
+        ['user', 'Hola, el corte del sábado me quedó disparejo atrás 😕 quiero hablar con alguien', 1],
+        ['assistant', 'Lamento mucho lo del corte, Laura 😔 Te paso con una persona del equipo para que lo revise contigo. 🙋 Te escribirá por aquí en un momento.', 0],
       ],
     },
     {
@@ -348,13 +370,19 @@ function buildConversaciones(): Record<number, ConvStore[]> {
           content,
           created_at: ago(minutos),
         }))
-      return { wa_id: seed.wa_id, name, cliente, modo: 'bot' as Modo, mensajes }
+      return { wa_id: seed.wa_id, name, cliente, modo: seed.modo ?? 'bot', mensajes }
     })
   }
   return store
 }
 
 const conversaciones = buildConversaciones()
+
+/** Solo para grabar demos: simula que el cliente escribe mientras el asesor atiende. */
+export function simularMensajeCliente(negocioId: number, wa_id: string, texto: string) {
+  const c = conversaciones[negocioId]?.find((x) => x.wa_id === wa_id)
+  c?.mensajes.push({ id: Date.now(), role: 'user', content: texto, created_at: new Date().toISOString() })
+}
 
 function lastInbound(conv: ConvStore): string | null {
   const inbound = conv.mensajes.filter((m) => m.role === 'user')

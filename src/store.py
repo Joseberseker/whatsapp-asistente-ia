@@ -29,13 +29,14 @@ def first_time(msg_id: str) -> bool:
         return c.execute("INSERT INTO processed (msg_id) VALUES (%s) ON CONFLICT DO NOTHING", (msg_id,)).rowcount == 1
 
 
-def record_inbound(tenant_id: int, wa_id: str, name: str, text: str) -> None:
+def record_inbound(tenant_id: int, wa_id: str, name: str, text: str, telefono: str | None = None) -> None:
     ts = now()
     with connect() as c:
         c.execute(
-            "INSERT INTO contacts (tenant_id, wa_id, name, last_inbound_at) VALUES (%s, %s, %s, %s) "
-            "ON CONFLICT (tenant_id, wa_id) DO UPDATE SET name = excluded.name, last_inbound_at = excluded.last_inbound_at",
-            (tenant_id, wa_id, name, ts),
+            "INSERT INTO contacts (tenant_id, wa_id, name, last_inbound_at, telefono) VALUES (%s, %s, %s, %s, %s) "
+            "ON CONFLICT (tenant_id, wa_id) DO UPDATE SET name = excluded.name, last_inbound_at = excluded.last_inbound_at, "
+            "telefono = COALESCE(excluded.telefono, contacts.telefono)",
+            (tenant_id, wa_id, name, ts, telefono),
         )
         c.execute("INSERT INTO messages (tenant_id, wa_id, role, content, created_at) VALUES (%s, %s, 'user', %s, %s)",
                   (tenant_id, wa_id, text, ts))
@@ -45,6 +46,12 @@ def record_outbound(tenant_id: int, wa_id: str, text: str, role: str = "assistan
     with connect() as c:
         return c.execute("INSERT INTO messages (tenant_id, wa_id, role, content) VALUES (%s, %s, %s, %s) "
                          "RETURNING id, role, content, created_at", (tenant_id, wa_id, role, text)).fetchone()
+
+
+def telefono(tenant_id: int, wa_id: str) -> str | None:
+    with connect() as c:
+        row = c.execute("SELECT telefono FROM contacts WHERE tenant_id = %s AND wa_id = %s", (tenant_id, wa_id)).fetchone()
+    return row["telefono"] if row else None
 
 
 def modo(tenant_id: int, wa_id: str) -> str:
