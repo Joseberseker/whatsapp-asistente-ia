@@ -59,6 +59,17 @@ interface ConvSeed {
 const conversacionesSeed: Record<number, ConvSeed[]> = {
   1: [
     {
+      wa_id: '573001112233',
+      name: 'Jhon Ador',
+      modo: 'humano',
+      turnos: [
+        ['user', 'Hola', 2],
+        ['assistant', '¡Hola, Jhon Ador! ¿En qué puedo ayudarte el día de hoy? 😊', 2],
+        ['user', 'Quiero hablar con un asesor', 1],
+        ['assistant', 'Entendido, Jhon. He solicitado la asistencia de una persona del equipo para que te atienda. En breve un asesor se pondrá en contacto contigo. 😊', 0],
+      ],
+    },
+    {
       wa_id: '573152345678',
       name: 'Laura Gómez',
       turnos: [
@@ -366,6 +377,12 @@ function buildConversaciones(): Record<number, ConvStore[]> {
 }
 
 const conversaciones = buildConversaciones()
+
+/** Solo para grabar demos: simula que el cliente escribe mientras el asesor atiende. */
+export function simularMensajeCliente(negocioId: number, wa_id: string, texto: string) {
+  const c = conversaciones[negocioId]?.find((x) => x.wa_id === wa_id)
+  c?.mensajes.push({ id: Date.now(), role: 'user', content: texto, created_at: new Date().toISOString() })
+}
 
 function lastInbound(conv: ConvStore): string | null {
   const inbound = conv.mensajes.filter((m) => m.role === 'user')
