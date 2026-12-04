@@ -42,6 +42,8 @@ Cada negocio es un tenant: el número de prueba de Meta atiende a la barbería *
 </table>
 
 ### Demo: traspaso a un asesor humano
+🎥 [Ver el video de la demo](https://youtube.com/shorts/hGasUR9B_LQ)
+
 <table>
   <tr>
     <td width="26%"><img src="docs/img/demo-traspaso-1.webp" alt="El cliente pide un asesor, la IA hace el traspaso y responde el operador"></td>
