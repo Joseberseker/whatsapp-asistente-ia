@@ -21,19 +21,21 @@ Asistente de WhatsApp con IA sobre la **WhatsApp Cloud API oficial de Meta**, **
 </table>
 
 ### Demo: agenda de citas para una barbería (número de prueba)
+🎥 [Ver el video de la demo](https://youtube.com/shorts/dWz-LcqPYKk)
+
 Cada negocio es un tenant: el número de prueba de Meta atiende a la barbería *El Vestidor* y el número real al asistente personal, con el mismo backend.
 <table>
   <tr>
-    <td><img src="docs/img/demo-barberia-1.webp" alt="La IA pregunta la sede con botones"></td>
-    <td><img src="docs/img/demo-barberia-2.png" alt="Lista de servicios con precio y duración"></td>
-    <td><img src="docs/img/demo-barberia-3.png" alt="Lista de días en que abre la sede"></td>
-    <td><img src="docs/img/demo-barberia-4.png" alt="Lista de horas libres con el barbero"></td>
+    <td><img src="docs/img/demo-barberia-1.jpg" alt="La IA pregunta la sede con botones"></td>
+    <td><img src="docs/img/demo-barberia-2.png" alt="Lista de horas libres con el barbero"></td>
+    <td><img src="docs/img/demo-barberia-3.webp" alt="Cita confirmada con resumen"></td>
+    <td><img src="docs/img/demo-barberia-4.webp" alt="El cliente consulta sus citas"></td>
   </tr>
   <tr>
     <td><sub>1. Sede con <b>botones</b></sub></td>
-    <td><sub>2. Servicio en una <b>lista</b> con precio y duración</sub></td>
-    <td><sub>3. Días en que abre la sede</sub></td>
-    <td><sub>4. Horas <b>libres de verdad</b> por barbero (calculadas en código, no por la IA)</sub></td>
+    <td><sub>2. Horas <b>libres de verdad</b> por barbero en una <b>lista</b> (calculadas en código, no por la IA)</sub></td>
+    <td><sub>3. Cita confirmada con resumen; recordatorios 24 h y 1 h antes</sub></td>
+    <td><sub>4. "¿Qué citas tengo?" con botones para gestionarlas</sub></td>
   </tr>
 </table>
 
