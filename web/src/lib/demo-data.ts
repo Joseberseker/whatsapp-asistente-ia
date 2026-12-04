@@ -52,6 +52,8 @@ interface ConvSeed {
   name: string | null
   /** Se completa con el nombre del cliente registrado cuando existe. */
   turnos: Turno[]
+  /** Conversaciones que la IA ya pasó a una persona. */
+  modo?: Modo
 }
 
 const conversacionesSeed: Record<number, ConvSeed[]> = {
@@ -165,6 +167,15 @@ const conversacionesSeed: Record<number, ConvSeed[]> = {
         ['assistant', 'Con gusto. ¿Cuál es tu nombre completo?', 2899],
         ['user', 'Esteban Vargas Duarte', 2898],
         ['assistant', 'Gracias, Esteban. Por último, ¿cuál es tu correo electrónico?', 2897],
+      ],
+    },
+    {
+      wa_id: '573157778899',
+      name: 'Laura',
+      modo: 'humano',
+      turnos: [
+        ['user', 'Hola, el corte del sábado me quedó disparejo atrás 😕 quiero hablar con alguien', 1],
+        ['assistant', 'Lamento mucho lo del corte, Laura 😔 Te paso con una persona del equipo para que lo revise contigo. 🙋 Te escribirá por aquí en un momento.', 0],
       ],
     },
     {
@@ -348,7 +359,7 @@ function buildConversaciones(): Record<number, ConvStore[]> {
           content,
           created_at: ago(minutos),
         }))
-      return { wa_id: seed.wa_id, name, cliente, modo: 'bot' as Modo, mensajes }
+      return { wa_id: seed.wa_id, name, cliente, modo: seed.modo ?? 'bot', mensajes }
     })
   }
   return store
