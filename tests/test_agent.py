@@ -100,3 +100,10 @@ def test_las_opciones_quedan_en_el_historial(monkeypatch, tenant):
     monkeypatch.setattr(whatsapp, "_post", lambda t, payload: {})
     app_module.reply(tenant, "569", "¿Confirmo? ✂️", buttons=[("op0", "Sí"), ("op1", "No")])
     assert store.history(1, "569")[-1]["content"] == "¿Confirmo? ✂️\n[Opciones: Sí | No]"
+
+
+def test_opciones_escritas_en_texto_se_vuelven_botones(monkeypatch, tenant):
+    store.record_inbound(1, "569", "Jose", "qué citas tengo")
+    scripted(monkeypatch, text("Tienes la cita #1 💈\n¿Qué hacemos?\n[Opciones: Reprogramar | Cancelar | Volver al inicio]"))
+    assert agent.reply(tenant, "569") == {"text": "Tienes la cita #1 💈\n¿Qué hacemos?", "buttons": [
+        ("op0", "Reprogramar"), ("op1", "Cancelar"), ("op2", "Volver al inicio")]}

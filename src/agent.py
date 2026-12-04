@@ -1,6 +1,7 @@
 """Agente conversacional: Gemini + historial + function calling sobre las tools de los módulos."""
 
 import logging
+import re
 import time
 from datetime import datetime
 
@@ -98,6 +99,18 @@ def _opciones(args: dict) -> dict:
             "lista": [(f"op{i}", o["titulo"].strip()[:24], (o.get("descripcion") or "")[:72]) for i, o in enumerate(ops)]}
 
 
+# El historial guarda las opciones ofrecidas como "[Opciones: a | b]"; a veces el modelo imita ese formato
+# en vez de llamar a mostrar_opciones. Se rescata y se envía como botones/lista de verdad.
+_OPCIONES_EN_TEXTO = re.compile(r"\s*\[Opciones:\s*(.+?)\]\s*$", re.S)
+
+
+def _texto_final(texto: str) -> str | dict:
+    m = _OPCIONES_EN_TEXTO.search(texto)
+    if not m:
+        return texto
+    return _opciones({"texto": texto[:m.start()], "opciones": [{"titulo": o.strip()} for o in m.group(1).split("|")]})
+
+
 def reply(tenant: dict, wa_id: str) -> str | dict:
     """Genera la respuesta al último mensaje (ya guardado en store) de este contacto, con la personalidad del negocio.
     Devuelve texto, o {"text", "buttons" | "lista"} si la IA eligió responder con opciones tocables."""
@@ -115,7 +128,7 @@ def reply(tenant: dict, wa_id: str) -> str | dict:
         log.info("%s respondió en %.1fs%s", resp.model_version or "Gemini", time.monotonic() - t0,
                  f" con tools {[c.name for c in resp.function_calls]}" if resp.function_calls else "")
         if not resp.function_calls:
-            return (resp.text or "").strip() or "Perdón, no entendí. ¿Me lo repites?"
+            return _texto_final((resp.text or "").strip() or "Perdón, no entendí. ¿Me lo repites?")
         ui = next((c for c in resp.function_calls if c.name == UI_TOOL["name"]), None)
         if ui is not None:  # respuesta final con botones/lista; las demás tools del turno igual se ejecutan
             for c in resp.function_calls:

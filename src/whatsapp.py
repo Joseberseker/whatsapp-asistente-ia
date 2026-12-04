@@ -45,7 +45,9 @@ def parse_messages(payload: dict) -> list[dict]:
                 text, reply_id = (m["text"]["body"] if m.get("type") == "text" else None), None
                 if m.get("type") == "interactive":  # el usuario tocó un botón o eligió de una lista
                     choice = m["interactive"].get("button_reply") or m["interactive"].get("list_reply") or {}
-                    text, reply_id = choice.get("title"), choice.get("id")
+                    # la descripción de una fila de lista también cuenta (ej. "11:30 · Sami"): sin ella se pierde el barbero
+                    text = " · ".join(x for x in (choice.get("title"), choice.get("description")) if x) or None
+                    reply_id = choice.get("id")
                 sender = _user(m, "from_user_id", "from")
                 out.append({"id": m["id"], "from": sender, "name": names.get(sender, ""), "phone": m.get("from"),
                             "type": m.get("type"), "text": text, "reply_id": reply_id,

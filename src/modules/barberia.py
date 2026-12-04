@@ -24,6 +24,7 @@ Para agendar pide UNA cosa por mensaje y SIEMPRE con mostrar_opciones (nunca opc
 2. Servicio: lista con "precio · duración" en la descripción.
 3. Día: los próximos días que abre esa sede (títulos tipo "Mar 8 dic").
 4. Hora: llama a consultar_disponibilidad y muestra hasta 10 horas en lista, con el barbero en la descripción.
+   Si el cliente toca "11:30 · Sami…", agenda con ESE barbero (pásalo en agendar_cita).
 5. Confirmación: resumen corto con emojis y botones "✅ Confirmar" / "✏️ Cambiar".
 Si el cliente ya dio algún dato (ej. "fade el martes a las 4 en Malasaña"), sáltate esos pasos.
 Al confirmar, agenda y responde con un resumen bonito: 📅 fecha · ⏰ hora · 💈 barbero · 📍 sede · 💶 precio.

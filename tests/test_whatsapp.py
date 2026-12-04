@@ -122,3 +122,12 @@ def test_agent_failure_still_answers(monkeypatch, tenant):
     monkeypatch.setattr(app_module.agent, "reply", lambda t, wa_id: 1 / 0)
     app_module.handle_message(tenant, whatsapp.parse_messages(json.loads(inbound(msg_id="wamid.V")))[0])
     assert "problema técnico" in sent[0]
+
+
+
+def test_list_reply_includes_the_description():
+    payload = {"entry": [{"changes": [{"value": {"metadata": {"phone_number_id": "123"}, "contacts": [], "messages": [
+        {"from": "569", "id": "wamid.L", "type": "interactive", "interactive": {"type": "list_reply",
+         "list_reply": {"id": "op3", "title": "11:30", "description": "Sami 'El 10' Londoño"}}}]}}]}]}
+    msg = whatsapp.parse_messages(payload)[0]
+    assert (msg["text"], msg["reply_id"]) == ("11:30 · Sami 'El 10' Londoño", "op3")
