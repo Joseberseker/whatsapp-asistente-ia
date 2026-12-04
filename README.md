@@ -42,7 +42,7 @@ Cada negocio es un tenant: el número de prueba de Meta atiende a la barbería *
 </table>
 
 ### Demo: traspaso a un asesor humano
-🎥 [Ver el video de la demo](https://youtube.com/shorts/hGasUR9B_LQ)
+🎥 Videos de la demo: [en WhatsApp](https://youtube.com/shorts/hGasUR9B_LQ) · [en el panel del asesor](https://youtu.be/3B5ESAFRhuQ)
 
 <table>
   <tr>
