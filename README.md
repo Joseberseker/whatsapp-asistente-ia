@@ -20,6 +20,23 @@ Asistente de WhatsApp con IA sobre la **WhatsApp Cloud API oficial de Meta**, **
   </tr>
 </table>
 
+### Demo: agenda de citas para una barbería (número de prueba)
+Cada negocio es un tenant: el número de prueba de Meta atiende a la barbería *El Vestidor* y el número real al asistente personal, con el mismo backend.
+<table>
+  <tr>
+    <td><img src="docs/img/demo-barberia-1.webp" alt="La IA pregunta la sede con botones"></td>
+    <td><img src="docs/img/demo-barberia-2.png" alt="Lista de servicios con precio y duración"></td>
+    <td><img src="docs/img/demo-barberia-3.png" alt="Lista de días en que abre la sede"></td>
+    <td><img src="docs/img/demo-barberia-4.png" alt="Lista de horas libres con el barbero"></td>
+  </tr>
+  <tr>
+    <td><sub>1. Sede con <b>botones</b></sub></td>
+    <td><sub>2. Servicio en una <b>lista</b> con precio y duración</sub></td>
+    <td><sub>3. Días en que abre la sede</sub></td>
+    <td><sub>4. Horas <b>libres de verdad</b> por barbero (calculadas en código, no por la IA)</sub></td>
+  </tr>
+</table>
+
 ### Demo: traspaso a un asesor humano
 <table>
   <tr>
@@ -157,7 +174,7 @@ Después lo sumas en `src/modules/__init__.py` → `MODULES = {"reminders": remi
 
 ## Roadmap de módulos
 - [x] Recordatorios
-- [ ] **Citas**: agendar, consultar y cancelar contra Supabase, con recordatorio automático para reducir inasistencias
+- [x] **Citas**: agendar, consultar y cancelar contra Supabase, con recordatorio automático para reducir inasistencias
 - [ ] **FAQ con RAG**: reutilizar el núcleo de [rag-faq-telegram](https://github.com/Joseberseker/rag-faq-telegram)
 - [x] **Traspaso a humano**: la IA lo pide con la tool `solicitar_humano` o el operador toma la conversación desde el dashboard; mientras tanto la IA calla
 - [ ] **Tienda/pedidos**: catálogo, pedido, estado y dashboard de ventas
